@@ -56,8 +56,8 @@ pub(super) fn rotate(
                 // vertical change
                 * Quat::from_axis_angle(
                     -(offset_from_origin)
-                        .with_y(0.)
-                        .any_orthogonal_vector(),
+                        .with_y(0.).normalize()
+                        .any_orthonormal_vector(),
                     pitch
                 )
             ) * camera_pos.rotation;

@@ -78,7 +78,7 @@ fn movement(
     let past = transform.rotation;
     let forward = Quat::from_rotation_arc(
         Vec3::NEG_Z,
-        camera.translation.with_y(0.).normalize_or_zero(),
+        camera.translation.with_y(0.).normalize_or(Vec3::NEG_Z),
     );
     transform.rotation = forward;
     transform.rotate_y((-direction.x).atan2(-direction.z));

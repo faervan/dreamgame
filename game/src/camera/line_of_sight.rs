@@ -33,13 +33,13 @@ pub(super) fn enforce(
 
     if let Some(hit) = hits.first() {
         if hit.distance == 0. {
+            let dir = (hit.point1 - camera_global_pos.translation()).normalize();
             if spatial_query
                 .cast_shape(
                     &caster.shape,
                     camera_global_pos.translation(),
-                    Quat::from_rotation_arc(Vec3::Z, hit.point1 - camera_global_pos.translation())
-                        * Quat::from_axis_angle(Vec3::Y, PI / 2.),
-                    Dir3::new_unchecked((hit.point1 - camera_global_pos.translation()).normalize()),
+                    Quat::from_rotation_arc(Vec3::Z, dir) * Quat::from_axis_angle(Vec3::Y, PI / 2.),
+                    Dir3::new_unchecked(dir),
                     &ShapeCastConfig::default()
                         .with_max_distance((hit.point1 - camera_global_pos.translation()).length()),
                     &SpatialQueryFilter::from_mask(GameLayer::ENVIRONMENT),

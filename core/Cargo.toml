@@ -10,6 +10,7 @@ default = []
 dev = [
   "bevy/dynamic_linking",
   "bevy/dev",
+  "bevy/debug_glam_assert",
   "bevy/track_location",
   # Enables hot reload for in-memory asset providers
   "bevy/embedded_watcher",
