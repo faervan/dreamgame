@@ -50,7 +50,7 @@ impl PlayerAnimationController {
 }
 
 // Whatever that is.
-pub(super) const MOVEMENT_ANIMATION_SPEED: f32 = 1. + PLAYER_MOVEMENT_SPEED * 0.1;
+pub(super) const MOVEMENT_ANIMATION_SPEED: f32 = PLAYER_MOVEMENT_SPEED * 0.1;
 
 fn update_player_animations(
     time: Res<Time>,
