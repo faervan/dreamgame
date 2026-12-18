@@ -69,17 +69,9 @@ fn update_player_animations(
             if let Ok((graph_handle, _)) = animation_players.get(controller.animation_player)
                 && let Some(mut graph) = graphs.get_mut(graph_handle)
             {
-                for (index, animation_node_index) in character.animations.iter().enumerate() {
-                    let Some(animation_node) = graph.get_mut(*animation_node_index) else {
-                        continue;
-                    };
-                    let mask = PlayerCharacterAnimations::FULL_MASK as u64;
-                    if Some(index) == controller.last.map(|i| i as _) || index == next as usize {
-                        animation_node.mask &= !mask;
-                    } else {
-                        animation_node.mask |= mask;
-                    }
-                }
+                update_masks(&character.animations, &mut graph, |index| {
+                    controller.last.is_some_and(|i| index == i as usize) || index == next as usize
+                });
             }
             controller.weight_fade.reset();
         }
@@ -107,19 +99,33 @@ fn update_player_animations(
                 if let Ok((graph_handle, _)) = animation_players.get(controller.animation_player)
                     && let Some(mut graph) = graphs.get_mut(graph_handle)
                 {
-                    for (index, animation_node_index) in character.animations.iter().enumerate() {
-                        let Some(animation_node) = graph.get_mut(*animation_node_index) else {
-                            continue;
-                        };
-                        let mask = PlayerCharacterAnimations::FULL_MASK as u64;
-                        if index == controller.current as usize {
-                            animation_node.mask &= !mask;
-                        } else {
-                            animation_node.mask |= mask;
-                        }
-                    }
+                    update_masks(&character.animations, &mut graph, |index| {
+                        index == controller.current as usize
+                    });
                 }
             }
+        }
+    }
+}
+
+#[inline]
+fn update_masks(
+    animations: &[AnimationNodeIndex],
+    graph: &mut AnimationGraph,
+    condition: impl Fn(usize) -> bool,
+) {
+    for (index, animation_node_index) in animations.iter().enumerate() {
+        if index == PlayerAnimationLabel::HoldSword as usize {
+            continue;
+        }
+        let Some(animation_node) = graph.get_mut(*animation_node_index) else {
+            continue;
+        };
+        let mask = PlayerCharacterAnimations::FULL_MASK as u64;
+        if condition(index) {
+            animation_node.mask &= !mask;
+        } else {
+            animation_node.mask |= mask;
         }
     }
 }

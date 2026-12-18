@@ -20,22 +20,31 @@ pub(super) struct PlayerCharacterHandle {
     _scene: Handle<WorldAsset>,
     idle_clip: Handle<AnimationClip>,
     run_clip: Handle<AnimationClip>,
+    hold_sword_clip: Handle<AnimationClip>,
 }
+
+#[derive(Component, Default, Clone, Copy)]
+pub(super) struct PlayerCharacterLeftHand;
+
+#[derive(Component, Default, Clone, Copy)]
+pub(super) struct PlayerCharacterRightHand;
 
 #[derive(Reflect, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PlayerAnimationLabel {
     #[default]
     Idle = 0,
     Running = 1,
+    HoldSword = 2,
 }
 
 #[derive(Resource)]
 pub(super) struct PlayerCharacterAnimations {
-    pub animations: [AnimationNodeIndex; 2],
+    pub animations: [AnimationNodeIndex; 3],
 }
 
 impl PlayerCharacterAnimations {
     pub const ARMS_MASK: u32 = (1 << MASK_GROUP_LEFT_ARM) | (1 << MASK_GROUP_RIGHT_ARM);
+    pub const HANDS_MASK: u32 = (1 << MASK_GROUP_LEFT_HAND) | (1 << MASK_GROUP_RIGHT_HAND);
     pub const LEGS_MASK: u32 = (1 << MASK_GROUP_LEFT_LEG) | (1 << MASK_GROUP_RIGHT_LEG);
     pub const FULL_MASK: u32 =
         (1 << MASK_GROUP_MAIN_BODY) | (1 << MASK_GROUP_HEAD) | Self::ARMS_MASK | Self::LEGS_MASK;
@@ -63,6 +72,7 @@ fn load_player_assets(
         _scene: scene,
         idle_clip: gltf.named_animations["Idle"].clone(),
         run_clip: gltf.named_animations["Run"].clone(),
+        hold_sword_clip: gltf.named_animations["HoldSword"].clone(),
     }
 }
 
@@ -72,19 +82,44 @@ fn load_player_assets(
 const MASK_GROUP_HEAD: u32 = 0;
 const MASK_GROUP_LEFT_ARM: u32 = 1;
 const MASK_GROUP_RIGHT_ARM: u32 = 2;
-const MASK_GROUP_LEFT_LEG: u32 = 3;
-const MASK_GROUP_RIGHT_LEG: u32 = 4;
+const MASK_GROUP_LEFT_HAND: u32 = 3;
+const MASK_GROUP_RIGHT_HAND: u32 = 4;
+const MASK_GROUP_LEFT_LEG: u32 = 5;
+const MASK_GROUP_RIGHT_LEG: u32 = 6;
 const MASK_GROUP_MAIN_BODY: u32 = MASK_GROUP_PATHS.len() as _;
 
 /// Bones are separated with a '/'. Bone chains belonging to the same mask group are separated with
 /// a ':'.
-const MASK_GROUP_PATHS: [&str; 5] = [
+const MASK_GROUP_PATHS: [&str; 7] = [
+    // Head
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-spine.004/DEF-spine.005",
+    // Left Arm
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L:\
     CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-breast.L",
+    // Right Arm
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R:\
     CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-breast.R",
+    // Left hand
+    "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.01.L:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.02.L:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.03.L:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.04.L",
+    // Right hand
+    "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.01.R:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.02.R:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.03.R:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.04.R",
+    // Left Leg
     "CharacterArmature/DEF-spine/DEF-thigh.L:CharacterArmature/DEF-spine/DEF-pelvis.L",
+    // Right Leg
     "CharacterArmature/DEF-spine/DEF-thigh.R:CharacterArmature/DEF-spine/DEF-pelvis.R",
 ];
 
@@ -118,11 +153,23 @@ pub(super) fn instance_ready_setup_masks(
     // Build a collection of all "leaf" bones, including their ancestor path.
     traverse_bone_hierarchy(
         &mut bone_leaves,
+        &mut commands,
         &query,
         vec![],
         children,
         &mut child_entities,
     );
+
+    // for chain in &bone_leaves {
+    //     println!(
+    //         "{}",
+    //         chain
+    //             .iter()
+    //             .map(|n| n.to_string())
+    //             .collect::<Vec<_>>()
+    //             .join("/")
+    //     );
+    // }
 
     // A mask group may be composed of multiple disjoint bone chains.
     let mask_group_prefixes: Vec<(u32, Vec<Name>)> =
@@ -141,11 +188,25 @@ pub(super) fn instance_ready_setup_masks(
     // Should this be add_blend? or an additive blend node?
     let blend_node = animation_graph.add_blend(1.0, animation_graph.root);
 
-    let clips = [&player_character.idle_clip, &player_character.run_clip];
     let animation_nodes = std::array::from_fn(|node_id| {
-        let mask = if node_id == 0 { 0 } else { 0x3f };
+        let mask: u64;
         let weight = 1.0;
-        animation_graph.add_clip_with_mask(clips[node_id].clone(), mask, weight, blend_node)
+        let clip = match node_id {
+            i if i == PlayerAnimationLabel::Idle as usize => {
+                mask = 0;
+                player_character.idle_clip.clone()
+            }
+            i if i == PlayerAnimationLabel::Running as usize => {
+                mask = !PlayerCharacterAnimations::FULL_MASK as _;
+                player_character.run_clip.clone()
+            }
+            i if i == PlayerAnimationLabel::HoldSword as usize => {
+                mask = !(1 << MASK_GROUP_RIGHT_HAND);
+                player_character.hold_sword_clip.clone()
+            }
+            _ => panic!("Failure handling animation clips"),
+        };
+        animation_graph.add_clip_with_mask(clip, mask, weight, blend_node)
     });
 
     let mut all_animation_target_ids = HashSet::new();
@@ -211,6 +272,7 @@ pub(super) fn instance_ready_setup_masks(
         let speed = match index {
             _ if index == PlayerAnimationLabel::Idle as usize => 0.5,
             _ if index == PlayerAnimationLabel::Running as usize => MOVEMENT_ANIMATION_SPEED,
+            _ if index == PlayerAnimationLabel::HoldSword as usize => 1.,
             _ => unreachable!(),
         };
         player.play(animation_graph_node).set_speed(speed).repeat();
@@ -222,6 +284,7 @@ pub(super) fn instance_ready_setup_masks(
 
 fn traverse_bone_hierarchy(
     leaves: &mut HashSet<Vec<Name>>,
+    commands: &mut Commands,
     query: &Query<(Option<&Children>, &Name, Option<&AnimationTargetId>)>,
     parents: Vec<Name>,
     children: &Children,
@@ -231,10 +294,33 @@ fn traverse_bone_hierarchy(
         entities.insert(*child_entity);
 
         if let Ok((children, name, target)) = query.get(*child_entity) {
+            match name.as_str() {
+                "DEF-hand.L" => {
+                    commands
+                        .entity(*child_entity)
+                        .insert(PlayerCharacterLeftHand);
+                }
+                "DEF-hand.R" => {
+                    commands
+                        .entity(*child_entity)
+                        .insert(PlayerCharacterRightHand);
+                    commands.spawn_scene(bsn! {
+                        #Sword
+                        ChildOf({*child_entity})
+                        WorldAssetRoot("models/Sword.glb#Scene0")
+                        Transform {
+                            translation: Vec3::new(-0.06, 0.04, -0.12),
+                            rotation: Quat::from_euler(EulerRot::XYZ, 95.2, 8.6, 31.5),
+                            scale: Vec3::splat(0.156)
+                        }
+                    });
+                }
+                _ => {}
+            }
             let mut parents = parents.clone();
             parents.push(name.clone());
             if let Some(children) = children {
-                traverse_bone_hierarchy(leaves, query, parents, children, entities);
+                traverse_bone_hierarchy(leaves, commands, query, parents, children, entities);
             } else if target.is_some() {
                 leaves.insert(parents);
             }
