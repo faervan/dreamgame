@@ -6,6 +6,7 @@ use crate::{
 };
 
 mod animation;
+mod attack;
 mod character_asset;
 pub mod cursor_target;
 pub mod movement;
@@ -18,6 +19,7 @@ pub(super) fn plugin(app: &mut App) {
     app.add_plugins((
         cursor_target::plugin,
         movement::plugin,
+        attack::plugin,
         scripted::plugin,
         character_asset::plugin,
         animation::plugin,

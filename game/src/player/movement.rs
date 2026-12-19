@@ -16,13 +16,17 @@ pub(super) fn plugin(app: &mut App) {
     );
 }
 
-fn movement(
+pub(super) fn movement(
     input: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     mut con: ResMut<ConnectionInfo>,
     mut main_character: Single<(&mut LinearVelocity, &mut Transform, &mut MainCharacter)>,
     mut inner_main_character: Single<
-        (&mut Transform, &mut PlayerAnimationController),
+        (
+            &mut Transform,
+            &mut PlayerAnimationController,
+            Has<super::attack::PlayerAttack>,
+        ),
         (With<InnerMainCharacter>, Without<MainCharacter>),
     >,
     camera: Single<
@@ -35,7 +39,11 @@ fn movement(
     >,
 ) {
     let (velocity, transform, main_character) = &mut *main_character;
-    let (inner_transform, animation_controller) = &mut *inner_main_character;
+    let (inner_transform, animation_controller, attacking) = &mut *inner_main_character;
+
+    if *attacking {
+        return;
+    }
 
     let offset = transform
         .translation

@@ -47,6 +47,10 @@ impl PlayerAnimationController {
     pub fn set_to_running(&mut self) {
         self.next = Some(PlayerAnimationLabel::Running);
     }
+
+    pub fn set_to_attacking(&mut self) {
+        self.next = Some(PlayerAnimationLabel::SwordBasic1);
+    }
 }
 
 // Whatever that is.
@@ -66,9 +70,14 @@ fn update_player_animations(
         {
             controller.last = Some(controller.current);
             controller.current = next;
-            if let Ok((graph_handle, _)) = animation_players.get(controller.animation_player)
+            if let Ok((graph_handle, mut player)) =
+                animation_players.get_mut(controller.animation_player)
                 && let Some(mut graph) = graphs.get_mut(graph_handle)
             {
+                player
+                    .animation_mut(character.animations[next as usize])
+                    .unwrap()
+                    .set_seek_time(0.);
                 update_masks(&character.animations, &mut graph, |index| {
                     controller.last.is_some_and(|i| index == i as usize) || index == next as usize
                 });

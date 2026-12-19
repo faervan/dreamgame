@@ -21,6 +21,7 @@ pub(super) struct PlayerCharacterHandle {
     idle_clip: Handle<AnimationClip>,
     run_clip: Handle<AnimationClip>,
     hold_sword_clip: Handle<AnimationClip>,
+    sword_basic_1: Handle<AnimationClip>,
 }
 
 #[derive(Component, Default, Clone, Copy)]
@@ -35,11 +36,12 @@ pub(super) enum PlayerAnimationLabel {
     Idle = 0,
     Running = 1,
     HoldSword = 2,
+    SwordBasic1 = 3,
 }
 
 #[derive(Resource)]
 pub(super) struct PlayerCharacterAnimations {
-    pub animations: [AnimationNodeIndex; 3],
+    pub animations: [AnimationNodeIndex; 4],
 }
 
 impl PlayerCharacterAnimations {
@@ -73,6 +75,7 @@ fn load_player_assets(
         idle_clip: gltf.named_animations["Idle"].clone(),
         run_clip: gltf.named_animations["Run"].clone(),
         hold_sword_clip: gltf.named_animations["HoldSword"].clone(),
+        sword_basic_1: gltf.named_animations["SwordBasic1"].clone(),
     }
 }
 
@@ -101,10 +104,22 @@ const MASK_GROUP_PATHS: [&str; 7] = [
     CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-breast.R",
     // Left hand
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
-    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L",
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.01.L:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.02.L:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.03.L:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.04.L",
     // Right hand
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
-    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R",
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.01.R:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.02.R:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.03.R:\
+    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.04.R",
     // Left Leg
     "CharacterArmature/DEF-spine/DEF-thigh.L:CharacterArmature/DEF-spine/DEF-pelvis.L",
     // Right Leg
@@ -192,6 +207,10 @@ pub(super) fn instance_ready_setup_masks(
                 mask = !(1 << MASK_GROUP_RIGHT_HAND);
                 player_character.hold_sword_clip.clone()
             }
+            i if i == PlayerAnimationLabel::SwordBasic1 as usize => {
+                mask = u64::MAX;
+                player_character.sword_basic_1.clone()
+            }
             _ => panic!("Failure handling animation clips"),
         };
         animation_graph.add_clip_with_mask(clip, mask, weight, blend_node)
@@ -202,11 +221,17 @@ pub(super) fn instance_ready_setup_masks(
     'outer: for leave in bone_leaves {
         'inner: for (mask_group_index, prefix) in &mask_group_prefixes {
             if leave.starts_with(prefix) {
+                // Every bone should belong to only one mask, e.g. a finger bone should belong to
+                // the hand mask, not the arm mask.
                 for (i, sub_prefix) in &mask_group_prefixes {
-                    if i != mask_group_index && sub_prefix.starts_with(prefix) {
+                    if i != mask_group_index
+                        && leave.starts_with(sub_prefix)
+                        && sub_prefix.len() > prefix.len()
+                    {
                         continue 'inner;
                     }
                 }
+
                 for chain_length in prefix.len()..=leave.len() {
                     let animation_target_id =
                         AnimationTargetId::from_names(leave[..chain_length].iter());
@@ -266,6 +291,7 @@ pub(super) fn instance_ready_setup_masks(
             _ if index == PlayerAnimationLabel::Idle as usize => 0.5,
             _ if index == PlayerAnimationLabel::Running as usize => MOVEMENT_ANIMATION_SPEED,
             _ if index == PlayerAnimationLabel::HoldSword as usize => 1.,
+            _ if index == PlayerAnimationLabel::SwordBasic1 as usize => 1.35,
             _ => unreachable!(),
         };
         player.play(animation_graph_node).set_speed(speed).repeat();
