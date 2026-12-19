@@ -101,22 +101,10 @@ const MASK_GROUP_PATHS: [&str; 7] = [
     CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-breast.R",
     // Left hand
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
-    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.01.L:\
-    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
-    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.02.L:\
-    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
-    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.03.L:\
-    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.L/\
-    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L/DEF-palm.04.L",
+    DEF-upper_arm.L/DEF-forearm.L/DEF-hand.L",
     // Right hand
     "CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
-    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.01.R:\
-    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
-    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.02.R:\
-    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
-    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.03.R:\
-    CharacterArmature/DEF-spine/DEF-spine.001/DEF-spine.002/DEF-spine.003/DEF-shoulder.R/\
-    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R/DEF-palm.04.R",
+    DEF-upper_arm.R/DEF-forearm.R/DEF-hand.R",
     // Left Leg
     "CharacterArmature/DEF-spine/DEF-thigh.L:CharacterArmature/DEF-spine/DEF-pelvis.L",
     // Right Leg
@@ -193,11 +181,11 @@ pub(super) fn instance_ready_setup_masks(
         let weight = 1.0;
         let clip = match node_id {
             i if i == PlayerAnimationLabel::Idle as usize => {
-                mask = 0;
+                mask = !PlayerCharacterAnimations::FULL_MASK as _;
                 player_character.idle_clip.clone()
             }
             i if i == PlayerAnimationLabel::Running as usize => {
-                mask = !PlayerCharacterAnimations::FULL_MASK as _;
+                mask = u64::MAX;
                 player_character.run_clip.clone()
             }
             i if i == PlayerAnimationLabel::HoldSword as usize => {
@@ -212,8 +200,13 @@ pub(super) fn instance_ready_setup_masks(
     let mut all_animation_target_ids = HashSet::new();
     // Add all bones to their mask group.
     'outer: for leave in bone_leaves {
-        for (mask_group_index, prefix) in &mask_group_prefixes {
+        'inner: for (mask_group_index, prefix) in &mask_group_prefixes {
             if leave.starts_with(prefix) {
+                for (i, sub_prefix) in &mask_group_prefixes {
+                    if i != mask_group_index && sub_prefix.starts_with(prefix) {
+                        continue 'inner;
+                    }
+                }
                 for chain_length in prefix.len()..=leave.len() {
                     let animation_target_id =
                         AnimationTargetId::from_names(leave[..chain_length].iter());
