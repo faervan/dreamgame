@@ -7,7 +7,7 @@ use bevy::{
 
 use crate::{
     assets::gltf_loading::{GltfAssetPath, GltfLoadingHandle},
-    player::animation::MOVEMENT_ANIMATION_SPEED,
+    player::animation::{MOVEMENT_ANIMATION_SPEED, PlayerAnimationController},
     prelude::*,
 };
 
@@ -39,9 +39,13 @@ pub(super) enum PlayerAnimationLabel {
     SwordBasic1 = 3,
 }
 
-#[derive(Resource)]
-pub(super) struct PlayerCharacterAnimations {
-    pub animations: [AnimationNodeIndex; 4],
+pub(super) type AnimationNodes = [AnimationNodeIndex; 4];
+pub struct PlayerCharacterAnimations {
+    pub main_body: AnimationNodes,
+    pub arms: AnimationNodes,
+    pub legs: AnimationNodes,
+    pub left_hand: AnimationNodes,
+    pub right_hand: AnimationNodes,
 }
 
 impl PlayerCharacterAnimations {
@@ -82,14 +86,14 @@ fn load_player_assets(
 //
 // See <https://bevy.org/examples/animation/animation-masks/>
 //
-const MASK_GROUP_HEAD: u32 = 0;
-const MASK_GROUP_LEFT_ARM: u32 = 1;
-const MASK_GROUP_RIGHT_ARM: u32 = 2;
-const MASK_GROUP_LEFT_HAND: u32 = 3;
-const MASK_GROUP_RIGHT_HAND: u32 = 4;
-const MASK_GROUP_LEFT_LEG: u32 = 5;
-const MASK_GROUP_RIGHT_LEG: u32 = 6;
-const MASK_GROUP_MAIN_BODY: u32 = MASK_GROUP_PATHS.len() as _;
+pub(super) const MASK_GROUP_HEAD: u32 = 0;
+pub(super) const MASK_GROUP_LEFT_ARM: u32 = 1;
+pub(super) const MASK_GROUP_RIGHT_ARM: u32 = 2;
+pub(super) const MASK_GROUP_LEFT_HAND: u32 = 3;
+pub(super) const MASK_GROUP_RIGHT_HAND: u32 = 4;
+pub(super) const MASK_GROUP_LEFT_LEG: u32 = 5;
+pub(super) const MASK_GROUP_RIGHT_LEG: u32 = 6;
+pub(super) const MASK_GROUP_MAIN_BODY: u32 = MASK_GROUP_PATHS.len() as _;
 
 /// Bones are separated with a '/'. Bone chains belonging to the same mask group are separated with
 /// a ':'.
@@ -191,30 +195,45 @@ pub(super) fn instance_ready_setup_masks(
     // Should this be add_blend? or an additive blend node?
     let blend_node = animation_graph.add_blend(1.0, animation_graph.root);
 
-    let animation_nodes = std::array::from_fn(|node_id| {
-        let mask: u64;
-        let weight = 1.0;
-        let clip = match node_id {
-            i if i == PlayerAnimationLabel::Idle as usize => {
-                mask = !PlayerCharacterAnimations::FULL_MASK as _;
-                player_character.idle_clip.clone()
-            }
-            i if i == PlayerAnimationLabel::Running as usize => {
-                mask = u64::MAX;
-                player_character.run_clip.clone()
-            }
-            i if i == PlayerAnimationLabel::HoldSword as usize => {
-                mask = !(1 << MASK_GROUP_RIGHT_HAND);
-                player_character.hold_sword_clip.clone()
-            }
-            i if i == PlayerAnimationLabel::SwordBasic1 as usize => {
-                mask = u64::MAX;
-                player_character.sword_basic_1.clone()
-            }
-            _ => panic!("Failure handling animation clips"),
-        };
-        animation_graph.add_clip_with_mask(clip, mask, weight, blend_node)
-    });
+    let mut player = animation_player.get_mut(animation_player_entity).unwrap();
+
+    commands
+        .entity(event.entity)
+        .insert(PlayerAnimationController::new(
+            animation_player_entity,
+            &PlayerCharacterAnimations {
+                main_body: add_clips(
+                    &mut player,
+                    &mut animation_graph,
+                    blend_node,
+                    &player_character,
+                ),
+                arms: add_clips(
+                    &mut player,
+                    &mut animation_graph,
+                    blend_node,
+                    &player_character,
+                ),
+                legs: add_clips(
+                    &mut player,
+                    &mut animation_graph,
+                    blend_node,
+                    &player_character,
+                ),
+                left_hand: add_clips(
+                    &mut player,
+                    &mut animation_graph,
+                    blend_node,
+                    &player_character,
+                ),
+                right_hand: add_clips(
+                    &mut player,
+                    &mut animation_graph,
+                    blend_node,
+                    &player_character,
+                ),
+            },
+        ));
 
     let mut all_animation_target_ids = HashSet::new();
     // Add all bones to their mask group.
@@ -265,10 +284,6 @@ pub(super) fn instance_ready_setup_masks(
         .entity(animation_player_entity)
         .insert(AnimationGraphHandle(animation_graph));
 
-    commands.insert_resource(PlayerCharacterAnimations {
-        animations: animation_nodes,
-    });
-
     // Remove animation targets that aren't in any of the mask groups. If we
     // don't do that, those bones will play all animations at once, which is
     // ugly.
@@ -281,20 +296,6 @@ pub(super) fn instance_ready_setup_masks(
                 .remove::<AnimationTargetId>()
                 .remove::<AnimatedBy>();
         }
-    }
-
-    let mut player = animation_player.get_mut(animation_player_entity).unwrap();
-
-    // Play the animation.
-    for (index, animation_graph_node) in animation_nodes.into_iter().enumerate() {
-        let speed = match index {
-            _ if index == PlayerAnimationLabel::Idle as usize => 0.5,
-            _ if index == PlayerAnimationLabel::Running as usize => MOVEMENT_ANIMATION_SPEED,
-            _ if index == PlayerAnimationLabel::HoldSword as usize => 1.,
-            _ if index == PlayerAnimationLabel::SwordBasic1 as usize => 1.35,
-            _ => unreachable!(),
-        };
-        player.play(animation_graph_node).set_speed(speed).repeat();
     }
 
     // Remove this observer
@@ -345,4 +346,41 @@ fn traverse_bone_hierarchy(
             }
         }
     }
+}
+
+fn add_clips(
+    player: &mut AnimationPlayer,
+    animation_graph: &mut AnimationGraph,
+    blend_node: AnimationNodeIndex,
+    player_character: &PlayerCharacterHandle,
+) -> AnimationNodes {
+    std::array::from_fn(|node_id| {
+        let speed: f32;
+        let mask = u64::MAX;
+        let weight = 1.0;
+        let clip = match node_id {
+            i if i == PlayerAnimationLabel::Idle as usize => {
+                speed = 0.5;
+                player_character.idle_clip.clone()
+            }
+            i if i == PlayerAnimationLabel::Running as usize => {
+                speed = MOVEMENT_ANIMATION_SPEED;
+                player_character.run_clip.clone()
+            }
+            i if i == PlayerAnimationLabel::HoldSword as usize => {
+                speed = 1.;
+                player_character.hold_sword_clip.clone()
+            }
+            i if i == PlayerAnimationLabel::SwordBasic1 as usize => {
+                speed = 1.3;
+                player_character.sword_basic_1.clone()
+            }
+            _ => panic!("Failure handling animation clips"),
+        };
+        let animation_graph_node =
+            animation_graph.add_clip_with_mask(clip, mask, weight, blend_node);
+        player.play(animation_graph_node).set_speed(speed).repeat();
+
+        animation_graph_node
+    })
 }

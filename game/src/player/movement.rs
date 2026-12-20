@@ -22,11 +22,7 @@ pub(super) fn movement(
     mut con: ResMut<ConnectionInfo>,
     mut main_character: Single<(&mut LinearVelocity, &mut Transform, &mut MainCharacter)>,
     mut inner_main_character: Single<
-        (
-            &mut Transform,
-            &mut PlayerAnimationController,
-            Has<super::attack::PlayerAttack>,
-        ),
+        (&mut Transform, &mut PlayerAnimationController),
         (With<InnerMainCharacter>, Without<MainCharacter>),
     >,
     camera: Single<
@@ -39,11 +35,7 @@ pub(super) fn movement(
     >,
 ) {
     let (velocity, transform, main_character) = &mut *main_character;
-    let (inner_transform, animation_controller, attacking) = &mut *inner_main_character;
-
-    if *attacking {
-        return;
-    }
+    let (inner_transform, animation_controller) = &mut *inner_main_character;
 
     let offset = transform
         .translation
@@ -78,10 +70,10 @@ pub(super) fn movement(
             velocity.x = 0.;
             velocity.z = 0.;
         }
-        animation_controller.set_to_idle();
+        animation_controller.set_running(false);
         return;
     }
-    animation_controller.set_to_running();
+    animation_controller.set_running(true);
 
     let past = transform.rotation;
     let forward = Quat::from_rotation_arc(

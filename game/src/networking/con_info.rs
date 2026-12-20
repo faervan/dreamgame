@@ -70,7 +70,7 @@ impl ConnectionInfo {
             let predicted = Vec3::from_array(self.predicted_state.translation);
             let offset = authoritative - predicted;
             if offset.length() > 0.05 {
-                debug!(
+                trace!(
                     "\nstate mismatch!\npredicted: {:#?}\nauthoritative: {:#?}\ndiff: {}\n",
                     self.predicted_state,
                     self.authoritative_state,

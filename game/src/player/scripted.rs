@@ -34,7 +34,7 @@ fn apply_scripted_state(
                 player.next_state = Some(next);
                 next
             } else {
-                animation_controller.set_to_idle();
+                animation_controller.set_running(false);
                 continue;
             }
         };
@@ -59,10 +59,7 @@ fn apply_scripted_state(
         }
 
         const MIN_DISTANCE_SQUARED: f32 = 0.05 * 0.05;
-        match diff.length_squared() > MIN_DISTANCE_SQUARED {
-            true => animation_controller.set_to_running(),
-            false => animation_controller.set_to_idle(),
-        }
+        animation_controller.set_running(diff.length_squared() > MIN_DISTANCE_SQUARED);
 
         if player.transition_timer.just_finished() {
             player.transition_timer.reset();
@@ -76,7 +73,7 @@ fn apply_scripted_state(
                     player.next_state = Some(next);
                 }
                 None => {
-                    animation_controller.set_to_idle();
+                    animation_controller.set_running(false);
                     player.next_state = None;
                 }
             }

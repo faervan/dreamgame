@@ -5,7 +5,7 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 #[derive(Component, Debug)]
-pub(super) struct PlayerAttack {
+struct PlayerAttack {
     timer: Timer,
 }
 
@@ -22,15 +22,15 @@ fn attack(
     let (player_entity, controller, attack) = &mut *inner_main_character;
     if let Some(attack) = attack {
         attack.timer.tick(time.delta());
-        controller.set_to_attacking();
+        controller.set_attacking(true);
         if attack.timer.just_finished() {
             commands.entity(*player_entity).remove::<PlayerAttack>();
-            controller.set_to_idle();
+            controller.set_attacking(false);
         }
     } else if input.just_pressed(KeyCode::KeyQ) {
         commands.entity(*player_entity).insert(PlayerAttack {
             timer: Timer::new(Duration::from_millis(700), TimerMode::Once),
         });
-        controller.set_to_attacking();
+        controller.set_attacking(true);
     }
 }

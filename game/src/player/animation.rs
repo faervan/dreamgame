@@ -1,7 +1,10 @@
 use dreamgame_core::player::PLAYER_MOVEMENT_SPEED;
 
 use crate::{
-    player::character_asset::{PlayerAnimationLabel, PlayerCharacterAnimations},
+    player::character_asset::{
+        MASK_GROUP_HEAD, MASK_GROUP_LEFT_HAND, MASK_GROUP_MAIN_BODY, MASK_GROUP_RIGHT_HAND,
+        PlayerAnimationLabel, PlayerCharacterAnimations,
+    },
     prelude::*,
 };
 
@@ -16,23 +19,102 @@ pub(super) fn plugin(app: &mut App) {
 #[reflect(Component)]
 pub struct PlayerAnimationController {
     animation_player: Entity,
+    main_body: AnimationController,
+    legs: AnimationController,
+    arms: AnimationController,
+    left_hand: AnimationController,
+    right_hand: AnimationController,
+    running: bool,
+    attacking: bool,
+}
+
+impl PlayerAnimationController {
+    pub fn new(animation_player: Entity, animations: &PlayerCharacterAnimations) -> Self {
+        Self {
+            animation_player,
+            main_body: AnimationController::new(
+                (1 << MASK_GROUP_MAIN_BODY) | (1 << MASK_GROUP_HEAD),
+                animations.main_body,
+            )
+            .with_animation(PlayerAnimationLabel::Idle),
+            legs: AnimationController::new(PlayerCharacterAnimations::LEGS_MASK, animations.legs)
+                .with_animation(PlayerAnimationLabel::Idle),
+            arms: AnimationController::new(PlayerCharacterAnimations::ARMS_MASK, animations.arms)
+                .with_animation(PlayerAnimationLabel::Idle),
+            left_hand: AnimationController::new(1 << MASK_GROUP_LEFT_HAND, animations.left_hand)
+                .with_animation(PlayerAnimationLabel::Idle),
+            right_hand: AnimationController::new(1 << MASK_GROUP_RIGHT_HAND, animations.right_hand)
+                .with_animation(PlayerAnimationLabel::HoldSword),
+            running: false,
+            attacking: false,
+        }
+    }
+
+    pub fn set_running(&mut self, running: bool) {
+        self.running = running;
+        self.set_next_animations();
+    }
+
+    pub fn set_attacking(&mut self, attacking: bool) {
+        self.attacking = attacking;
+        self.set_next_animations();
+    }
+
+    fn set_next_animations(&mut self) {
+        let main = match self.running {
+            true => PlayerAnimationLabel::Running,
+            false => PlayerAnimationLabel::Idle,
+        };
+        self.legs.next = Some(main);
+
+        let upper = match self.attacking {
+            true => PlayerAnimationLabel::SwordBasic1,
+            false => main,
+        };
+        self.main_body.restart_animation = self.attacking;
+        self.main_body.next = Some(upper);
+
+        self.arms.restart_animation = self.attacking;
+        self.arms.next = Some(upper);
+    }
+
+    fn update(
+        &mut self,
+        animation_players: &mut Query<(&AnimationGraphHandle, &mut AnimationPlayer)>,
+        graphs: &mut Assets<AnimationGraph>,
+        time: &Time,
+    ) {
+        let animation_player_entity = self.animation_player;
+
+        for sub_controller in &mut [
+            &mut self.main_body,
+            &mut self.legs,
+            &mut self.arms,
+            &mut self.left_hand,
+            &mut self.right_hand,
+        ] {
+            sub_controller.update(animation_players, animation_player_entity, graphs, time);
+        }
+    }
+}
+
+#[derive(Reflect, Debug, Clone)]
+struct AnimationController {
+    mask: u32,
+    animations: [AnimationNodeIndex; 4],
+    restart_animation: bool,
     current: PlayerAnimationLabel,
     weight_fade: Timer,
     last: Option<PlayerAnimationLabel>,
     next: Option<PlayerAnimationLabel>,
 }
 
-impl ChildEntityPointer for PlayerAnimationController {
-    type Target = AnimationPlayer;
-    fn new(entity: Entity) -> Self {
-        Self::new(entity)
-    }
-}
-
-impl PlayerAnimationController {
-    pub fn new(animation_player: Entity) -> Self {
+impl AnimationController {
+    fn new(mask: u32, animations: [AnimationNodeIndex; 4]) -> Self {
         Self {
-            animation_player,
+            mask,
+            animations,
+            restart_animation: false,
             current: PlayerAnimationLabel::default(),
             weight_fade: Timer::new(Duration::from_millis(100), TimerMode::Once),
             last: None,
@@ -40,76 +122,66 @@ impl PlayerAnimationController {
         }
     }
 
-    pub fn set_to_idle(&mut self) {
-        self.next = Some(PlayerAnimationLabel::Idle);
+    fn with_animation(mut self, animation: PlayerAnimationLabel) -> Self {
+        self.next = Some(animation);
+        self
     }
 
-    pub fn set_to_running(&mut self) {
-        self.next = Some(PlayerAnimationLabel::Running);
-    }
-
-    pub fn set_to_attacking(&mut self) {
-        self.next = Some(PlayerAnimationLabel::SwordBasic1);
-    }
-}
-
-// Whatever that is.
-pub(super) const MOVEMENT_ANIMATION_SPEED: f32 = PLAYER_MOVEMENT_SPEED * 0.1;
-
-fn update_player_animations(
-    time: Res<Time>,
-    character: Res<PlayerCharacterAnimations>,
-    controllers: Query<&mut PlayerAnimationController>,
-    mut graphs: ResMut<Assets<AnimationGraph>>,
-    mut animation_players: Query<(&AnimationGraphHandle, &mut AnimationPlayer)>,
-) {
-    for mut controller in controllers {
-        let next = controller.next.take();
+    fn update(
+        &mut self,
+        animation_players: &mut Query<(&AnimationGraphHandle, &mut AnimationPlayer)>,
+        animation_player_entity: Entity,
+        graphs: &mut Assets<AnimationGraph>,
+        time: &Time,
+    ) {
+        let next = self.next.take();
         if let Some(next) = next
-            && next != controller.current
+            && next != self.current
         {
-            controller.last = Some(controller.current);
-            controller.current = next;
+            self.last = Some(self.current);
+            self.current = next;
             if let Ok((graph_handle, mut player)) =
-                animation_players.get_mut(controller.animation_player)
+                animation_players.get_mut(animation_player_entity)
                 && let Some(mut graph) = graphs.get_mut(graph_handle)
             {
-                player
-                    .animation_mut(character.animations[next as usize])
-                    .unwrap()
-                    .set_seek_time(0.);
-                update_masks(&character.animations, &mut graph, |index| {
-                    controller.last.is_some_and(|i| index == i as usize) || index == next as usize
+                if std::mem::take(&mut self.restart_animation) {
+                    player
+                        .animation_mut(self.animations[next as usize])
+                        .unwrap()
+                        .set_seek_time(0.);
+                }
+                update_masks(&self.animations, self.mask as _, &mut graph, |index| {
+                    index == self.last.expect("Just set it to Some") as usize
+                        || index == next as usize
                 });
             }
-            controller.weight_fade.reset();
+            self.weight_fade.reset();
         }
 
-        if !controller.weight_fade.is_finished() {
-            controller.weight_fade.tick(time.delta());
+        if !self.weight_fade.is_finished() {
+            self.weight_fade.tick(time.delta());
 
-            if let Ok((_, mut player)) = animation_players.get_mut(controller.animation_player) {
-                if let Some(last) = controller.last
-                    && let Some(animation) =
-                        player.animation_mut(character.animations[last as usize])
+            if let Ok((_, mut player)) = animation_players.get_mut(animation_player_entity) {
+                if let Some(last) = self.last
+                    && let Some(animation) = player.animation_mut(self.animations[last as usize])
                 {
-                    animation.set_weight(1. - controller.weight_fade.fraction());
+                    animation.set_weight(1. - self.weight_fade.fraction());
                 }
 
                 if let Some(animation) =
-                    player.animation_mut(character.animations[controller.current as usize])
+                    player.animation_mut(self.animations[self.current as usize])
                 {
-                    animation.set_weight(controller.weight_fade.fraction());
+                    animation.set_weight(self.weight_fade.fraction());
                 }
             }
 
-            if controller.weight_fade.just_finished() {
-                controller.last = None;
-                if let Ok((graph_handle, _)) = animation_players.get(controller.animation_player)
+            if self.weight_fade.just_finished() {
+                self.last = None;
+                if let Ok((graph_handle, _)) = animation_players.get(animation_player_entity)
                     && let Some(mut graph) = graphs.get_mut(graph_handle)
                 {
-                    update_masks(&character.animations, &mut graph, |index| {
-                        index == controller.current as usize
+                    update_masks(&self.animations, self.mask as _, &mut graph, |index| {
+                        index == self.current as usize
                     });
                 }
             }
@@ -117,20 +189,30 @@ fn update_player_animations(
     }
 }
 
+pub(super) const MOVEMENT_ANIMATION_SPEED: f32 = PLAYER_MOVEMENT_SPEED * 0.1;
+
+fn update_player_animations(
+    time: Res<Time>,
+    controllers: Query<&mut PlayerAnimationController>,
+    mut graphs: ResMut<Assets<AnimationGraph>>,
+    mut animation_players: Query<(&AnimationGraphHandle, &mut AnimationPlayer)>,
+) {
+    for mut controller in controllers {
+        controller.update(&mut animation_players, &mut graphs, &time);
+    }
+}
+
 #[inline]
 fn update_masks(
     animations: &[AnimationNodeIndex],
+    mask: u64,
     graph: &mut AnimationGraph,
     condition: impl Fn(usize) -> bool,
 ) {
     for (index, animation_node_index) in animations.iter().enumerate() {
-        if index == PlayerAnimationLabel::HoldSword as usize {
-            continue;
-        }
         let Some(animation_node) = graph.get_mut(*animation_node_index) else {
             continue;
         };
-        let mask = PlayerCharacterAnimations::FULL_MASK as u64;
         if condition(index) {
             animation_node.mask &= !mask;
         } else {
