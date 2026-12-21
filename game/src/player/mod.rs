@@ -2,7 +2,7 @@ use dreamgame_core::player::PLAYER_MOVEMENT_SEND_INTERVAL;
 
 use crate::{player::character_asset::instance_ready_setup_masks, prelude::*};
 
-mod animation;
+pub mod animation;
 mod attack;
 mod character_asset;
 pub mod cursor_target;

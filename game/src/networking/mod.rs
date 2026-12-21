@@ -1,6 +1,5 @@
 use crate::{
     environment::{rasterized_grid_obj_scene, rock_obj_scene},
-    player::InnerMainCharacter,
     prelude::*,
 };
 
@@ -155,16 +154,6 @@ fn tick_udp(
                     debug!("Ping #{id} had a RTT longer than 800ms");
                 }
             }
-            MsgToClient::PlayerAction {
-                id,
-                action_id,
-                action,
-            } => {
-                if outdated_server_tick {
-                    continue;
-                }
-                todo!()
-            }
             MsgToClient::StateUpdate {
                 last_processed_action,
                 state,
@@ -203,7 +192,10 @@ fn tick_udp(
             } => {
                 udp.server_tick_id = server_tick_id;
 
-                let PlayerState { translation } = state;
+                let PlayerState {
+                    translation,
+                    acting: _,
+                } = state;
                 let translation = Vec3::from_array(translation);
                 let entity = commands
                     .spawn_scene(bsn! {

@@ -3,7 +3,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 
-use crate::{camera::CameraControllerSettings, player::InnerMainCharacter, prelude::*};
+use crate::{camera::CameraControllerSettings, prelude::*};
 
 pub(super) fn zoom(
     mut wheel_event: MessageReader<MouseWheel>,

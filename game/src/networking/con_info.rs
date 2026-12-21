@@ -1,4 +1,4 @@
-use crate::{player::InnerMainCharacter, prelude::*};
+use crate::prelude::*;
 
 #[derive(Resource, Reflect)]
 #[reflect(Resource)]

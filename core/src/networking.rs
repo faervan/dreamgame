@@ -41,11 +41,6 @@ pub enum MsgToClient {
     PlayerDisconnected {
         id: ClientId,
     },
-    PlayerAction {
-        id: ClientId,
-        action_id: u16,
-        action: PlayerAction,
-    },
     StateUpdate {
         last_processed_action: u16,
         state: PlayerState,

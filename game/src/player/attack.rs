@@ -1,7 +1,9 @@
-use crate::{player::animation::PlayerAnimationController, prelude::*};
+use dreamgame_core::player::PLAYER_BASIC_SWORD_ATTACK_DURATION;
+
+use crate::prelude::*;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Update, attack);
+    app.add_systems(Update, attack.run_if(in_state(Connected(true))));
 }
 
 #[derive(Component, Debug)]
@@ -10,12 +12,16 @@ struct PlayerAttack {
 }
 
 fn attack(
+    mut connection: ResMut<ConnectionInfo>,
     mut commands: Commands,
-    mut inner_main_character: Single<(
-        Entity,
-        &mut PlayerAnimationController,
-        Option<&mut PlayerAttack>,
-    )>,
+    mut inner_main_character: Single<
+        (
+            Entity,
+            &mut PlayerAnimationController,
+            Option<&mut PlayerAttack>,
+        ),
+        With<InnerMainCharacter>,
+    >,
     input: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
 ) {
@@ -29,8 +35,9 @@ fn attack(
         }
     } else if input.just_pressed(KeyCode::KeyQ) {
         commands.entity(*player_entity).insert(PlayerAttack {
-            timer: Timer::new(Duration::from_millis(700), TimerMode::Once),
+            timer: Timer::new(PLAYER_BASIC_SWORD_ATTACK_DURATION, TimerMode::Once),
         });
         controller.set_attacking(true);
+        connection.add_action(PlayerAction::SwordAttack);
     }
 }

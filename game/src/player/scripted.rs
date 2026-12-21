@@ -1,7 +1,4 @@
-use crate::{
-    player::{STATE_TRANSITION_DURATION, animation::PlayerAnimationController},
-    prelude::*,
-};
+use crate::{player::STATE_TRANSITION_DURATION, prelude::*};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
@@ -78,5 +75,7 @@ fn apply_scripted_state(
                 }
             }
         }
+
+        animation_controller.set_attacking(next_state.acting);
     }
 }

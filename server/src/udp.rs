@@ -132,6 +132,7 @@ fn read_udp(
                 let id = com.data.0;
                 let state = PlayerState {
                     translation: Vec3::Y.to_array(),
+                    acting: false,
                 };
 
                 let entity = commands
@@ -144,6 +145,7 @@ fn read_udp(
                     id,
                     state: PlayerState {
                         translation: Vec3::Y.to_array(),
+                        acting: false,
                     },
                     server_tick_id,
                 });
@@ -152,6 +154,7 @@ fn read_udp(
                         id: client.id,
                         state: PlayerState {
                             translation: pos.translation.to_array(),
+                            acting: false,
                         },
                     });
                 }

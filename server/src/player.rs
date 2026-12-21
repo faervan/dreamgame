@@ -1,7 +1,9 @@
 use std::sync::LazyLock;
 
 use bevy::time::Stopwatch;
-use dreamgame_core::player::{PLAYER_MOVEMENT_SEND_INTERVAL, player_collider};
+use dreamgame_core::player::{
+    PLAYER_BASIC_SWORD_ATTACK_DURATION, PLAYER_MOVEMENT_SEND_INTERVAL, player_collider,
+};
 
 use crate::prelude::*;
 
@@ -11,9 +13,15 @@ pub fn plugin(app: &mut App) {
 
 fn pull_back_action_stopwatch(time: Res<Time>, clients: Query<&mut Client>) {
     for mut client in clients {
-        let elapsed = client.action_stopwatch.elapsed();
+        let elapsed = client.movement_stopwatch.elapsed();
         let new = elapsed - time.delta().min(elapsed);
-        client.action_stopwatch.set_elapsed(new);
+        client.movement_stopwatch.set_elapsed(new);
+
+        client.action_timer.tick(time.delta());
+        if client.action_timer.just_finished() {
+            client.state.acting = false;
+            client.broadcast_state = true;
+        }
     }
 }
 
@@ -24,7 +32,8 @@ pub struct Client {
     pub addr: SocketAddr,
     //
     pub state: PlayerState,
-    action_stopwatch: Stopwatch,
+    movement_stopwatch: Stopwatch,
+    action_timer: Timer,
     last_processed_action: u16,
     unprocessed_actions: RingBuffer<PlayerAction, 64>,
     distance_traveled: RingBuffer<f32, 8>,
@@ -39,8 +48,10 @@ impl Default for Client {
             addr: SocketAddr::from(([0; 4], 0)),
             state: PlayerState {
                 translation: [0.; 3],
+                acting: false,
             },
-            action_stopwatch: Stopwatch::new(),
+            movement_stopwatch: Stopwatch::new(),
+            action_timer: Timer::default(),
             last_processed_action: u16::MAX,
             unprocessed_actions: RingBuffer::new(),
             distance_traveled: {
@@ -105,16 +116,17 @@ impl Client {
             .take(self.last_processed_action.wrapping_add(1))
         {
             self.last_processed_action = self.last_processed_action.wrapping_add(1);
+            // Maybe skip broadcast for invalid actions
             self.broadcast_state = true;
             self.send_state_to_client = true;
             match action {
                 PlayerAction::Movement { offset } => {
-                    self.action_stopwatch.tick(PLAYER_MOVEMENT_SEND_INTERVAL);
-                    if self.action_stopwatch.elapsed() > Duration::from_millis(150) {
+                    self.movement_stopwatch.tick(PLAYER_MOVEMENT_SEND_INTERVAL);
+                    if self.movement_stopwatch.elapsed() > Duration::from_millis(150) {
                         warn!(
                             "Client {} moved too often, action_stopwatch: {:.2}s",
                             self.id,
-                            self.action_stopwatch.elapsed().as_secs_f32()
+                            self.movement_stopwatch.elapsed().as_secs_f32()
                         );
                         continue;
                     }
@@ -154,6 +166,24 @@ impl Client {
                     }
                     // We don't just apply the action here to prevent floating point error creep.
                     self.state.set_translation(transform.translation);
+                }
+                PlayerAction::SwordAttack => {
+                    if !self.action_timer.is_finished() {
+                        debug!(
+                            "Client {} did {action:?}, but timer is still {}ms",
+                            self.id,
+                            self.action_timer.remaining().as_millis()
+                        );
+                        self.unprocessed_actions
+                            .insert(self.last_processed_action, action);
+                        self.last_processed_action = self.last_processed_action.wrapping_sub(1);
+                        return;
+                    }
+
+                    self.action_timer.reset();
+                    self.action_timer
+                        .set_duration(PLAYER_BASIC_SWORD_ATTACK_DURATION);
+                    self.state.acting = true;
                 }
             }
         }

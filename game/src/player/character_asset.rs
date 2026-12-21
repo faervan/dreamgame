@@ -7,7 +7,7 @@ use bevy::{
 
 use crate::{
     assets::gltf_loading::{GltfAssetPath, GltfLoadingHandle},
-    player::animation::{MOVEMENT_ANIMATION_SPEED, PlayerAnimationController},
+    player::animation::MOVEMENT_ANIMATION_SPEED,
     prelude::*,
 };
 

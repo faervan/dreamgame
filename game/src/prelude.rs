@@ -11,6 +11,9 @@ pub use crate::camera::{CameraController, CameraControllerAnchor};
 pub use crate::child_pointer::{ChildEntityPointer, instance_ready_insert_child_pointer};
 pub use crate::environment::spawn_obj_scene;
 pub use crate::networking::{ConnectionInfo, Udp};
-pub use crate::player::{MainCharacter, ScriptedPlayer, cursor_target::CursorTargetPosition};
+pub use crate::player::{
+    InnerMainCharacter, MainCharacter, ScriptedPlayer, animation::PlayerAnimationController,
+    cursor_target::CursorTargetPosition,
+};
 pub use crate::settings::GameSettings;
 pub use crate::state::{AppState, Connected};

@@ -2,10 +2,7 @@ use std::ops::Sub;
 
 use dreamgame_core::player::PLAYER_MOVEMENT_SPEED;
 
-use crate::{
-    player::{InnerMainCharacter, animation::PlayerAnimationController},
-    prelude::*,
-};
+use crate::prelude::*;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
