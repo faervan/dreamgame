@@ -3146,6 +3146,7 @@ dependencies = [
  "bevy_enhanced_input",
  "bevy_hanabi",
  "bevy_skein",
+ "bitflags 2.13.2",
  "dreamgame_core",
  "dreamgame_server",
  "futures",

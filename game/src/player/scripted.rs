@@ -11,11 +11,12 @@ fn apply_scripted_state(
     time: Res<Time>,
     players: Query<(
         &mut ScriptedPlayer,
+        &mut Health,
         &mut PlayerAnimationController,
         &mut Transform,
     )>,
 ) {
-    for (mut player, mut animation_controller, mut transform) in players {
+    for (mut player, mut health, mut animation_controller, mut transform) in players {
         let next_state = if let Some(next) = player.next_state {
             next
         } else {
@@ -76,6 +77,7 @@ fn apply_scripted_state(
             }
         }
 
+        *health = next_state.health;
         animation_controller.set_attacking(next_state.acting);
     }
 }

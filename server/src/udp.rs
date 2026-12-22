@@ -133,6 +133,7 @@ fn read_udp(
                 let state = PlayerState {
                     translation: Vec3::Y.to_array(),
                     acting: false,
+                    health: Health::new(500),
                 };
 
                 let entity = commands
@@ -143,19 +144,13 @@ fn read_udp(
                 debug!("{:?} connected as {id:?}, {entity}", com.addr);
                 com.write_ordered(MsgToClient::Connected {
                     id,
-                    state: PlayerState {
-                        translation: Vec3::Y.to_array(),
-                        acting: false,
-                    },
+                    state,
                     server_tick_id,
                 });
-                for (client, pos) in &players {
+                for (client, _pos) in &players {
                     com.write_ordered(MsgToClient::PlayerInfo {
                         id: client.id,
-                        state: PlayerState {
-                            translation: pos.translation.to_array(),
-                            acting: false,
-                        },
+                        state: client.state,
                     });
                 }
                 for (obj, pos) in &environment {
@@ -191,7 +186,7 @@ fn read_udp(
     );
 
     for (mut client, mut transform) in &mut players {
-        client.process_actions(&mut transform, &spatial_query);
+        client.process_actions(&mut transform, &mut commands, &spatial_query);
         client.broadcast(&mut udp);
     }
 

@@ -6,6 +6,7 @@ pub mod animation;
 mod attack;
 mod character_asset;
 pub mod cursor_target;
+mod health_bar;
 pub mod movement;
 mod scripted;
 
@@ -18,6 +19,7 @@ pub(super) fn plugin(app: &mut App) {
         movement::plugin,
         attack::plugin,
         scripted::plugin,
+        health_bar::plugin,
         character_asset::plugin,
         animation::plugin,
     ));

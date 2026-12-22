@@ -130,7 +130,7 @@ fn tick_udp(
     mut commands: Commands,
     mut connected_clients: ResMut<ConnectedClients>,
     mut con_info: Option<ResMut<ConnectionInfo>>,
-    mut main_character: Option<Single<&mut Transform, With<MainCharacter>>>,
+    mut main_character: Option<Single<(&mut Transform, &mut Health), With<MainCharacter>>>,
     mut inner_characters: Option<Single<&mut InnerMainCharacter>>,
     mut players: Query<&mut ScriptedPlayer>,
 ) {
@@ -159,20 +159,25 @@ fn tick_udp(
                 state,
             } => {
                 if let Some(con) = &mut con_info
-                    && wrapping_gt(
+                    && let Some(ref mut main) = main_character
+                    && let Some(inner_main_character) = &mut inner_characters
+                {
+                    let (transform, health) = &mut **main;
+                    if wrapping_gt(
                         last_processed_action,
                         con.last_processed_action,
                         u16::MAX / 2,
-                    )
-                    && let Some(transform) = &mut main_character
-                    && let Some(inner_main_character) = &mut inner_characters
-                {
-                    con.ack_action(
-                        last_processed_action,
-                        state,
-                        transform,
-                        inner_main_character,
-                    );
+                    ) {
+                        con.ack_action(
+                            last_processed_action,
+                            state,
+                            transform,
+                            health,
+                            inner_main_character,
+                        );
+                    } else if !outdated_server_tick {
+                        con.apply_state(state, transform, health, inner_main_character);
+                    }
                 }
             }
             MsgToClient::PlayerStateUpdate { id, state } => {
@@ -195,6 +200,7 @@ fn tick_udp(
                 let PlayerState {
                     translation,
                     acting: _,
+                    health,
                 } = state;
                 let translation = Vec3::from_array(translation);
                 let entity = commands
@@ -202,6 +208,7 @@ fn tick_udp(
                         @MainCharacter {
                             id
                         }
+                        health
                         Transform::from_translation(translation)
                     })
                     .id();
@@ -275,6 +282,7 @@ fn spawn_player(
     server_tick_id: u16,
 ) {
     let translation = Vec3::from_array(state.translation);
+    let health = state.health;
     let entity = commands
         .spawn_scene(bsn! {
             @ScriptedPlayer {
@@ -282,6 +290,7 @@ fn spawn_player(
                 last_state: state,
                 last_known_server_tick_id: server_tick_id
             }
+            health
             Name::new(format!("Player {id}"))
             Transform::from_translation(translation)
         })

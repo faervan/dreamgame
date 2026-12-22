@@ -35,6 +35,7 @@ smol.workspace = true
 futures.workspace = true
 
 thiserror.workspace = true
+bitflags.workspace = true
 
 [lints]
 workspace = true

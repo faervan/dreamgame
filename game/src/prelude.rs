@@ -1,5 +1,7 @@
 pub use bevy::input::common_conditions::{input_just_pressed, input_toggle_active};
+pub use bevy::light::{NotShadowCaster, NotShadowReceiver};
 pub use bevy::picking::hover::Hovered;
+pub use bevy::render::render_resource::AsBindGroup;
 pub use bevy::ui::Pressed;
 pub use bevy::ui_widgets::Activate;
 
@@ -17,3 +19,4 @@ pub use crate::player::{
 };
 pub use crate::settings::GameSettings;
 pub use crate::state::{AppState, Connected};
+pub(crate) use crate::utils;

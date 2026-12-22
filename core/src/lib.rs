@@ -1,6 +1,7 @@
 use crate::prelude::*;
 
 pub mod collision_layer;
+pub mod creatures;
 pub mod environment;
 pub mod helpers;
 pub mod networking;

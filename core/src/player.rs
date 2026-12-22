@@ -24,12 +24,14 @@ pub const PLAYER_MOVEMENT_SPEED: f32 = 10.;
 pub const PLAYER_MOVEMENT_SEND_INTERVAL: Duration = Duration::from_millis(50);
 
 pub const PLAYER_BASIC_SWORD_ATTACK_DURATION: Duration = Duration::from_millis(700);
+pub const PLAYER_BASIC_SWORD_ATTACK_DAMAGE: u32 = 50;
 
 #[derive(ByteRepr, Reflect, Default, Debug, PartialEq, Clone, Copy)]
 pub struct PlayerState {
     pub translation: [f32; 3],
     /// Moving is not considered acting
     pub acting: bool,
+    pub health: Health,
 }
 
 #[derive(ByteRepr, Reflect, Debug, Clone, Copy)]

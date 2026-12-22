@@ -13,6 +13,7 @@ mod player;
 mod prelude;
 mod settings;
 mod state;
+mod utils;
 
 fn main() {
     let settings = GameSettings::parse();
@@ -63,6 +64,7 @@ fn main() {
         debug::plugin,
         networking::plugin,
         player::plugin,
+        utils::plugin,
     ));
 
     app.run();

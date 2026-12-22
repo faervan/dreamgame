@@ -2,25 +2,40 @@ use std::sync::LazyLock;
 
 use bevy::time::Stopwatch;
 use dreamgame_core::player::{
-    PLAYER_BASIC_SWORD_ATTACK_DURATION, PLAYER_MOVEMENT_SEND_INTERVAL, player_collider,
+    PLAYER_BASIC_SWORD_ATTACK_DAMAGE, PLAYER_BASIC_SWORD_ATTACK_DURATION,
+    PLAYER_MOVEMENT_SEND_INTERVAL, player_collider,
 };
 
 use crate::prelude::*;
 
 pub fn plugin(app: &mut App) {
     app.add_systems(FixedUpdate, pull_back_action_stopwatch);
+    app.add_systems(ServerBroadcast, sync_health);
 }
 
-fn pull_back_action_stopwatch(time: Res<Time>, clients: Query<&mut Client>) {
-    for mut client in clients {
+fn pull_back_action_stopwatch(
+    mut commands: Commands,
+    time: Res<Time>,
+    clients: Query<(Entity, &mut Client)>,
+) {
+    for (entity, mut client) in clients {
         let elapsed = client.movement_stopwatch.elapsed();
         let new = elapsed - time.delta().min(elapsed);
         client.movement_stopwatch.set_elapsed(new);
 
-        client.action_timer.tick(time.delta());
-        if client.action_timer.just_finished() {
+        client.attack.timer.tick(time.delta());
+        if !client.attack.timer.is_finished()
+            && client.attack.timer.elapsed_secs() > 0.25
+            && client.attack.collider.is_none()
+        {
+            let collider_entity = commands
+                .spawn_scene(PlayerAttackController::collider(entity))
+                .id();
+            client.attack.collider = Some(collider_entity);
+        } else if client.attack.timer.just_finished() {
             client.state.acting = false;
             client.broadcast_state = true;
+            client.attack.reset(&mut commands);
         }
     }
 }
@@ -33,7 +48,7 @@ pub struct Client {
     //
     pub state: PlayerState,
     movement_stopwatch: Stopwatch,
-    action_timer: Timer,
+    attack: PlayerAttackController,
     last_processed_action: u16,
     unprocessed_actions: RingBuffer<PlayerAction, 64>,
     distance_traveled: RingBuffer<f32, 8>,
@@ -49,9 +64,10 @@ impl Default for Client {
             state: PlayerState {
                 translation: [0.; 3],
                 acting: false,
+                health: Health::new(500),
             },
             movement_stopwatch: Stopwatch::new(),
-            action_timer: Timer::default(),
+            attack: PlayerAttackController::default(),
             last_processed_action: u16::MAX,
             unprocessed_actions: RingBuffer::new(),
             distance_traveled: {
@@ -78,10 +94,12 @@ impl Client {
     }
 
     pub fn into_scene(self) -> impl Scene {
+        let health = self.state.health;
         bsn! {
             #Player
             Name::new(format!("Player #{}", self.id.0))
             Player
+            health
             Transform::from_translation(Vec3::from_array(self.state.translation))
             self
         }
@@ -110,7 +128,12 @@ impl Client {
         self.unprocessed_actions.insert(action_id, action);
     }
 
-    pub fn process_actions(&mut self, transform: &mut Transform, spatial_query: &SpatialQuery) {
+    pub fn process_actions(
+        &mut self,
+        transform: &mut Transform,
+        commands: &mut Commands,
+        spatial_query: &SpatialQuery,
+    ) {
         while let Some(action) = self
             .unprocessed_actions
             .take(self.last_processed_action.wrapping_add(1))
@@ -150,6 +173,9 @@ impl Client {
 
                     self.distance_traveled.push(offset.length());
                     transform.translation += offset;
+                    if let Some(dir) = offset.with_y(0.).try_normalize() {
+                        transform.rotation = Quat::from_rotation_arc(Vec3::Z, dir);
+                    }
                     const MAX_INACCURACY_SQUARED: f32 = 0.05 * 0.05;
                     if offset.distance_squared(received_offset) > MAX_INACCURACY_SQUARED {
                         debug!(
@@ -168,11 +194,11 @@ impl Client {
                     self.state.set_translation(transform.translation);
                 }
                 PlayerAction::SwordAttack => {
-                    if !self.action_timer.is_finished() {
+                    if !self.attack.timer.is_finished() {
                         debug!(
                             "Client {} did {action:?}, but timer is still {}ms",
                             self.id,
-                            self.action_timer.remaining().as_millis()
+                            self.attack.timer.remaining().as_millis()
                         );
                         self.unprocessed_actions
                             .insert(self.last_processed_action, action);
@@ -180,8 +206,10 @@ impl Client {
                         return;
                     }
 
-                    self.action_timer.reset();
-                    self.action_timer
+                    self.attack.reset(commands);
+                    self.attack.timer.reset();
+                    self.attack
+                        .timer
                         .set_duration(PLAYER_BASIC_SWORD_ATTACK_DURATION);
                     self.state.acting = true;
                 }
@@ -255,5 +283,54 @@ fn check_movement_path(translation: Vec3, offset: &mut Vec3, spatial_query: &Spa
     ) {
         debug!("hit: {hit:?}");
         *offset = offset.clamp_length_max(hit.distance);
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+struct PlayerAttackController {
+    timer: Timer,
+    collider: Option<Entity>,
+    hits: HashSet<Entity>,
+}
+
+impl PlayerAttackController {
+    fn reset(&mut self, commands: &mut Commands) {
+        self.hits.clear();
+        if let Some(entity) = self.collider.take() {
+            commands.entity(entity).despawn();
+        }
+    }
+
+    fn collider(player_entity: Entity) -> impl Scene {
+        bsn! {
+            #PlayerAttackCollider
+            Collider::cuboid(1.5, 1.5, 1.5)
+            CollisionEventsEnabled
+            Sensor
+            Transform::from_xyz(0., 0., 0.75)
+            ChildOf(player_entity)
+            on(move |event: On<CollisionStart>, mut clients: Query<&mut Client>, mut healths: Query<&mut Health>| {
+                if let Ok(mut client) = clients.get_mut(player_entity)
+                    && client.attack.hits.insert(event.collider2)
+                    && let Ok(mut health) = healths.get_mut(event.collider2) {
+                        health.deal_damage(PLAYER_BASIC_SWORD_ATTACK_DAMAGE);
+                        debug!(
+                            "Player {player_entity} hit {}, health: {}",
+                            event.collider2,
+                            health.current
+                        );
+                }
+            })
+        }
+    }
+}
+
+fn sync_health(query: Query<(&mut Client, &Health)>) {
+    for (mut client, health) in query {
+        if *health != client.state.health {
+            client.state.health = *health;
+            client.broadcast_state = true;
+            client.send_state_to_client = true;
+        }
     }
 }

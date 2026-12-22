@@ -7,6 +7,7 @@ pub use std::time::{Duration, Instant};
 
 pub use bevy::ecs::lifecycle::HookContext;
 pub use bevy::ecs::world::DeferredWorld;
+pub use bevy::platform::collections::HashSet;
 pub use bevy::prelude::*;
 
 pub use avian3d::prelude::*;
@@ -22,6 +23,7 @@ pub use thiserror::Error;
 
 pub use crate::asset_plugin;
 pub use crate::collision_layer::GameLayer;
+pub use crate::creatures::Health;
 pub use crate::helpers;
 pub use crate::networking::{
     ClientId, MsgToClient, MsgToServer, PROTOCOL_VERSION, SERVER_TIMESTEP,
