@@ -55,9 +55,7 @@ pub(super) fn rotate(
                 Quat::from_axis_angle(Vec3::Y, yaw)
                 // vertical change
                 * Quat::from_axis_angle(
-                    -(offset_from_origin)
-                        .with_y(0.).normalize()
-                        .any_orthonormal_vector(),
+                    -offset_from_origin.with_y(0.).cross(Vec3::Y).normalize(),
                     pitch
                 )
             ) * camera_pos.rotation;
