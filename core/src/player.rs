@@ -22,9 +22,11 @@ pub struct Player;
 
 pub const PLAYER_MOVEMENT_SPEED: f32 = 10.;
 pub const PLAYER_MOVEMENT_SEND_INTERVAL: Duration = Duration::from_millis(50);
+pub const PLAYER_MOVEMENT_ANIMATION_SPEED: f32 = PLAYER_MOVEMENT_SPEED * 0.1;
 
 pub const PLAYER_BASIC_SWORD_ATTACK_DURATION: Duration = Duration::from_millis(700);
 pub const PLAYER_BASIC_SWORD_ATTACK_DAMAGE: u32 = 50;
+pub const PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR: f32 = 0.6;
 
 #[derive(ByteRepr, Reflect, Default, Debug, PartialEq, Clone, Copy)]
 pub struct PlayerState {

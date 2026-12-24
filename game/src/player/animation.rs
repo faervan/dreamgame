@@ -1,4 +1,6 @@
-use dreamgame_core::player::PLAYER_MOVEMENT_SPEED;
+use dreamgame_core::player::{
+    PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR, PLAYER_MOVEMENT_ANIMATION_SPEED,
+};
 
 use crate::{
     player::character_asset::{
@@ -26,6 +28,8 @@ pub struct PlayerAnimationController {
     right_hand: AnimationController,
     running: bool,
     attacking: bool,
+    running_speed: f32,
+    running_speed_changed: bool,
 }
 
 impl PlayerAnimationController {
@@ -47,12 +51,23 @@ impl PlayerAnimationController {
                 .with_animation(PlayerAnimationLabel::HoldSword),
             running: false,
             attacking: false,
+            running_speed: 1.,
+            running_speed_changed: true,
         }
     }
 
     pub fn set_running(&mut self, running: bool) {
         self.running = running;
         self.set_next_animations();
+
+        let mut new_speed = PLAYER_MOVEMENT_ANIMATION_SPEED;
+        if running {
+            new_speed *= PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR;
+        }
+        if new_speed != self.running_speed {
+            self.running_speed_changed = true;
+            self.running_speed = new_speed;
+        }
     }
 
     pub fn set_attacking(&mut self, attacking: bool) {
@@ -78,6 +93,18 @@ impl PlayerAnimationController {
         self.arms.next = Some(upper);
     }
 
+    fn for_each(&mut self, mut f: impl FnMut(&mut AnimationController)) {
+        for sub_controller in &mut [
+            &mut self.main_body,
+            &mut self.legs,
+            &mut self.arms,
+            &mut self.left_hand,
+            &mut self.right_hand,
+        ] {
+            f(sub_controller)
+        }
+    }
+
     fn update(
         &mut self,
         animation_players: &mut Query<(&AnimationGraphHandle, &mut AnimationPlayer)>,
@@ -86,15 +113,9 @@ impl PlayerAnimationController {
     ) {
         let animation_player_entity = self.animation_player;
 
-        for sub_controller in &mut [
-            &mut self.main_body,
-            &mut self.legs,
-            &mut self.arms,
-            &mut self.left_hand,
-            &mut self.right_hand,
-        ] {
-            sub_controller.update(animation_players, animation_player_entity, graphs, time);
-        }
+        self.for_each(|sub| {
+            sub.update(animation_players, animation_player_entity, graphs, time);
+        });
     }
 }
 
@@ -189,8 +210,6 @@ impl AnimationController {
     }
 }
 
-pub(super) const MOVEMENT_ANIMATION_SPEED: f32 = PLAYER_MOVEMENT_SPEED * 0.1;
-
 fn update_player_animations(
     time: Res<Time>,
     controllers: Query<&mut PlayerAnimationController>,
@@ -199,6 +218,21 @@ fn update_player_animations(
 ) {
     for mut controller in controllers {
         controller.update(&mut animation_players, &mut graphs, &time);
+
+        if std::mem::take(&mut controller.running_speed_changed) {
+            let animation_player_entity = controller.animation_player;
+            let speed = controller.running_speed;
+            controller.for_each(|sub| {
+                if let Ok((_graph_handle, mut player)) =
+                    animation_players.get_mut(animation_player_entity)
+                {
+                    player
+                        .animation_mut(sub.animations[PlayerAnimationLabel::Running as usize])
+                        .unwrap()
+                        .set_speed(speed);
+                }
+            });
+        }
     }
 }
 

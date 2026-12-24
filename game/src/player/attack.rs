@@ -7,7 +7,7 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 #[derive(Component, Debug)]
-struct PlayerAttack {
+pub(super) struct PlayerAttack {
     timer: Timer,
 }
 

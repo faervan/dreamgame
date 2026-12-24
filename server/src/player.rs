@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use bevy::time::Stopwatch;
 use dreamgame_core::player::{
     PLAYER_BASIC_SWORD_ATTACK_DAMAGE, PLAYER_BASIC_SWORD_ATTACK_DURATION,
-    PLAYER_MOVEMENT_SEND_INTERVAL, player_collider,
+    PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR, PLAYER_MOVEMENT_SEND_INTERVAL, player_collider,
 };
 
 use crate::prelude::*;
@@ -160,13 +160,18 @@ impl Client {
                         self.distance_traveled.len(),
                         self.distance_traveled.max_len()
                     );
-                    let max_distance_sum = 0.55 * self.distance_traveled.max_len() as f32;
+                    // 0.58 is a magic number.
+                    let max_distance_sum = 0.58 * self.distance_traveled.max_len() as f32;
 
                     let prev_distance_sum = self.distance_traveled.values().sum::<f32>();
                     let oldest_distance = self.distance_traveled.values().next().unwrap();
 
                     let max_offset_len = max_distance_sum - (prev_distance_sum - oldest_distance);
-                    let max_offset_len = max_offset_len.min(0.6);
+                    let mut max_offset_len = max_offset_len.min(0.6);
+                    if self.state.acting {
+                        // 1.15 is a magic number.
+                        max_offset_len *= PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR * 1.15;
+                    }
                     offset = offset.clamp_length_max(max_offset_len);
 
                     check_movement_path(transform.translation, &mut offset, spatial_query);

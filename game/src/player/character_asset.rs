@@ -2,10 +2,10 @@ use bevy::{
     animation::{AnimatedBy, AnimationTargetId},
     world_serialization::WorldInstanceReady,
 };
+use dreamgame_core::player::PLAYER_MOVEMENT_ANIMATION_SPEED;
 
 use crate::{
     assets::gltf_loading::{GltfAssetPath, GltfLoadingHandle},
-    player::animation::MOVEMENT_ANIMATION_SPEED,
     prelude::*,
 };
 
@@ -362,7 +362,7 @@ fn add_clips(
                 player_character.idle_clip.clone()
             }
             i if i == PlayerAnimationLabel::Running as usize => {
-                speed = MOVEMENT_ANIMATION_SPEED;
+                speed = PLAYER_MOVEMENT_ANIMATION_SPEED;
                 player_character.run_clip.clone()
             }
             i if i == PlayerAnimationLabel::HoldSword as usize => {

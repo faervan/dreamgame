@@ -1,6 +1,6 @@
 use std::ops::Sub;
 
-use dreamgame_core::player::PLAYER_MOVEMENT_SPEED;
+use dreamgame_core::player::{PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR, PLAYER_MOVEMENT_SPEED};
 
 use crate::prelude::*;
 
@@ -19,7 +19,11 @@ pub(super) fn movement(
     mut con: ResMut<ConnectionInfo>,
     mut main_character: Single<(&mut LinearVelocity, &mut Transform, &mut MainCharacter)>,
     mut inner_main_character: Single<
-        (&mut Transform, &mut PlayerAnimationController),
+        (
+            &mut Transform,
+            &mut PlayerAnimationController,
+            Has<super::attack::PlayerAttack>,
+        ),
         (With<InnerMainCharacter>, Without<MainCharacter>),
     >,
     camera: Single<
@@ -32,7 +36,7 @@ pub(super) fn movement(
     >,
 ) {
     let (velocity, transform, main_character) = &mut *main_character;
-    let (inner_transform, animation_controller) = &mut *inner_main_character;
+    let (inner_transform, animation_controller, is_attacking) = &mut *inner_main_character;
 
     let offset = transform
         .translation
@@ -86,6 +90,10 @@ pub(super) fn movement(
     }
 
     direction = (camera.rotation * direction).with_y(0.).normalize() * PLAYER_MOVEMENT_SPEED;
+
+    if *is_attacking {
+        direction *= PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR;
+    }
 
     velocity.x = direction.x;
     velocity.z = direction.z;
