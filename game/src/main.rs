@@ -27,8 +27,8 @@ fn main() {
         DefaultPlugins
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    title: "The Curse".to_string(),
-                    name: Some("thecurse".to_string()),
+                    title: "dreamgame".to_string(),
+                    name: Some("dreamgame".to_string()),
                     present_mode: bevy::window::PresentMode::AutoNoVsync,
                     ..Default::default()
                 }),

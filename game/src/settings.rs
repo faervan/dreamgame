@@ -2,7 +2,7 @@ use crate::prelude::*;
 
 #[derive(Parser, Debug, Resource, Reflect)]
 #[command(version, about)]
-/// Game binary of "The Curse".
+/// Game binary of "dreamgame".
 pub struct GameSettings {
     #[arg(short, long, default_value_t = 7188)]
     /// UDP port to connect to.

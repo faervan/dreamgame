@@ -3,7 +3,7 @@
 ### Alpine
 ```
 
-apk add --no-cache \
+apk add \
 	git \
 	rustup \
 	pkgconf \
@@ -12,10 +12,10 @@ apk add --no-cache \
 	libxkbcommon-static
 rustup-init -y
 . "$HOME/.cargo/env"
-git clone https://github.com/faervan/thecurse.git
-cd thecurse
-git checkout multiplayer_rewrite
-cargo build --release -p thecurse_game --no-default-features
+git clone https://github.com/faervan/dreamgame.git
+cd dreamgame
+# Or use the just recipes
+cargo build --release -p dreamgame_game --no-default-features
 ```
 
 # Credits

@@ -1,4 +1,4 @@
-#define_import_path thecurse::utils
+#define_import_path dreamgame::utils
 
 // https://www.desmos.com/calculator/ebdtbxgbq0
 fn cubic_bezier(start: vec2f, end: vec2f, ctrl_start: vec2f, ctrl_end: vec2f, t: f32) -> vec2f {

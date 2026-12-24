@@ -9,7 +9,7 @@ pub mod udp;
 
 #[derive(Parser, Debug, Resource, Reflect)]
 #[command(version, about)]
-/// Server binary of "The Curse".
+/// Server binary of "dreamgame".
 pub struct ServerSettings {
     #[arg(short, long, default_value_t = 7188)]
     /// UDP port to connect to.
