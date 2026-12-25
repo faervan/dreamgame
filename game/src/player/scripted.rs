@@ -78,6 +78,6 @@ fn apply_scripted_state(
         }
 
         *health = next_state.health;
-        animation_controller.set_attacking(next_state.acting);
+        animation_controller.set_attacking(next_state.attack_state);
     }
 }

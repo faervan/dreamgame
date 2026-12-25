@@ -199,7 +199,7 @@ fn tick_udp(
 
                 let PlayerState {
                     translation,
-                    acting: _,
+                    attack_state: _,
                     health,
                 } = state;
                 let translation = Vec3::from_array(translation);

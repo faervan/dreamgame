@@ -28,4 +28,4 @@ pub use crate::helpers;
 pub use crate::networking::{
     ClientId, MsgToClient, MsgToServer, PROTOCOL_VERSION, SERVER_TIMESTEP,
 };
-pub use crate::player::{Player, PlayerAction, PlayerState};
+pub use crate::player::{Player, PlayerAction, PlayerAttack, PlayerState};

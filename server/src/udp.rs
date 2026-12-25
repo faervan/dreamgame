@@ -132,7 +132,7 @@ fn read_udp(
                 let id = com.data.0;
                 let state = PlayerState {
                     translation: Vec3::Y.to_array(),
-                    acting: false,
+                    attack_state: None,
                     health: Health::new(500),
                 };
 

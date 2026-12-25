@@ -1,5 +1,3 @@
-use dreamgame_core::player::PLAYER_BASIC_SWORD_ATTACK_DURATION;
-
 use crate::prelude::*;
 
 pub(super) fn plugin(app: &mut App) {
@@ -7,8 +5,9 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 #[derive(Component, Debug)]
-pub(super) struct PlayerAttack {
+pub(super) struct IsAttacking {
     timer: Timer,
+    pub kind: PlayerAttack,
 }
 
 fn attack(
@@ -18,7 +17,7 @@ fn attack(
         (
             Entity,
             &mut PlayerAnimationController,
-            Option<&mut PlayerAttack>,
+            Option<&mut IsAttacking>,
         ),
         With<InnerMainCharacter>,
     >,
@@ -28,16 +27,31 @@ fn attack(
     let (player_entity, controller, attack) = &mut *inner_main_character;
     if let Some(attack) = attack {
         attack.timer.tick(time.delta());
-        controller.set_attacking(true);
+
+        if input.just_pressed(KeyCode::KeyQ)
+            && let Some(next) = attack.kind.combo(attack.timer.elapsed().as_millis() as _)
+        {
+            attack.kind = next;
+            let duration = attack.kind.duration();
+            attack.timer.set_duration(duration);
+            attack.timer.reset();
+
+            connection.add_action(PlayerAction::SwordAttack { kind: next });
+        }
+
+        controller.set_attacking(Some(attack.kind));
         if attack.timer.just_finished() {
-            commands.entity(*player_entity).remove::<PlayerAttack>();
-            controller.set_attacking(false);
+            commands.entity(*player_entity).remove::<IsAttacking>();
+            controller.set_attacking(None);
         }
     } else if input.just_pressed(KeyCode::KeyQ) {
-        commands.entity(*player_entity).insert(PlayerAttack {
-            timer: Timer::new(PLAYER_BASIC_SWORD_ATTACK_DURATION, TimerMode::Once),
+        let kind = PlayerAttack::BasicSword1;
+        commands.entity(*player_entity).insert(IsAttacking {
+            timer: Timer::new(kind.duration(), TimerMode::Once),
+            kind,
         });
-        controller.set_attacking(true);
-        connection.add_action(PlayerAction::SwordAttack);
+        controller.set_attacking(Some(kind));
+
+        connection.add_action(PlayerAction::SwordAttack { kind });
     }
 }

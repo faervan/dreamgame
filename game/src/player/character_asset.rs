@@ -3,6 +3,7 @@ use bevy::{
     world_serialization::WorldInstanceReady,
 };
 use dreamgame_core::player::PLAYER_MOVEMENT_ANIMATION_SPEED;
+use strum::EnumCount;
 
 use crate::{
     assets::gltf_loading::{GltfAssetPath, GltfLoadingHandle},
@@ -20,6 +21,8 @@ pub(super) struct PlayerCharacterHandle {
     run_clip: Handle<AnimationClip>,
     hold_sword_clip: Handle<AnimationClip>,
     sword_basic_1: Handle<AnimationClip>,
+    sword_basic_2: Handle<AnimationClip>,
+    sword_basic_3: Handle<AnimationClip>,
 }
 
 #[derive(Component, Default, Clone, Copy)]
@@ -28,16 +31,28 @@ pub(super) struct PlayerCharacterLeftHand;
 #[derive(Component, Default, Clone, Copy)]
 pub(super) struct PlayerCharacterRightHand;
 
-#[derive(Reflect, Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Reflect, strum::EnumCount, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PlayerAnimationLabel {
     #[default]
     Idle = 0,
     Running = 1,
     HoldSword = 2,
     SwordBasic1 = 3,
+    SwordBasic2 = 4,
+    SwordBasic3 = 5,
 }
 
-pub(super) type AnimationNodes = [AnimationNodeIndex; 4];
+impl From<PlayerAttack> for PlayerAnimationLabel {
+    fn from(value: PlayerAttack) -> Self {
+        match value {
+            PlayerAttack::BasicSword1 => Self::SwordBasic1,
+            PlayerAttack::BasicSword2 => Self::SwordBasic2,
+            PlayerAttack::BasicSword3 => Self::SwordBasic3,
+        }
+    }
+}
+
+pub(super) type AnimationNodes = [AnimationNodeIndex; PlayerAnimationLabel::COUNT];
 pub struct PlayerCharacterAnimations {
     pub main_body: AnimationNodes,
     pub arms: AnimationNodes,
@@ -78,6 +93,8 @@ fn load_player_assets(
         run_clip: gltf.named_animations["Run"].clone(),
         hold_sword_clip: gltf.named_animations["HoldSword"].clone(),
         sword_basic_1: gltf.named_animations["SwordBasic1"].clone(),
+        sword_basic_2: gltf.named_animations["SwordBasic2"].clone(),
+        sword_basic_3: gltf.named_animations["SwordBasic3"].clone(),
     }
 }
 
@@ -370,8 +387,16 @@ fn add_clips(
                 player_character.hold_sword_clip.clone()
             }
             i if i == PlayerAnimationLabel::SwordBasic1 as usize => {
-                speed = 1.3;
+                speed = PlayerAttack::BasicSword1.animation_speed();
                 player_character.sword_basic_1.clone()
+            }
+            i if i == PlayerAnimationLabel::SwordBasic2 as usize => {
+                speed = PlayerAttack::BasicSword2.animation_speed();
+                player_character.sword_basic_2.clone()
+            }
+            i if i == PlayerAnimationLabel::SwordBasic3 as usize => {
+                speed = PlayerAttack::BasicSword3.animation_speed();
+                player_character.sword_basic_3.clone()
             }
             _ => panic!("Failure handling animation clips"),
         };

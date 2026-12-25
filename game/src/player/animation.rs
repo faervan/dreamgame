@@ -1,11 +1,9 @@
-use dreamgame_core::player::{
-    PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR, PLAYER_MOVEMENT_ANIMATION_SPEED,
-};
+use dreamgame_core::player::PLAYER_MOVEMENT_ANIMATION_SPEED;
 
 use crate::{
     player::character_asset::{
-        MASK_GROUP_HEAD, MASK_GROUP_LEFT_HAND, MASK_GROUP_MAIN_BODY, MASK_GROUP_RIGHT_HAND,
-        PlayerAnimationLabel, PlayerCharacterAnimations,
+        AnimationNodes, MASK_GROUP_HEAD, MASK_GROUP_LEFT_HAND, MASK_GROUP_MAIN_BODY,
+        MASK_GROUP_RIGHT_HAND, PlayerAnimationLabel, PlayerCharacterAnimations,
     },
     prelude::*,
 };
@@ -27,7 +25,7 @@ pub struct PlayerAnimationController {
     left_hand: AnimationController,
     right_hand: AnimationController,
     running: bool,
-    attacking: bool,
+    attacking: Option<PlayerAttack>,
     running_speed: f32,
     running_speed_changed: bool,
 }
@@ -50,7 +48,7 @@ impl PlayerAnimationController {
             right_hand: AnimationController::new(1 << MASK_GROUP_RIGHT_HAND, animations.right_hand)
                 .with_animation(PlayerAnimationLabel::HoldSword),
             running: false,
-            attacking: false,
+            attacking: None,
             running_speed: 1.,
             running_speed_changed: true,
         }
@@ -61,8 +59,8 @@ impl PlayerAnimationController {
         self.set_next_animations();
 
         let mut new_speed = PLAYER_MOVEMENT_ANIMATION_SPEED;
-        if running {
-            new_speed *= PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR;
+        if let Some(attack) = self.attacking {
+            new_speed *= attack.movement_factor();
         }
         if new_speed != self.running_speed {
             self.running_speed_changed = true;
@@ -70,8 +68,8 @@ impl PlayerAnimationController {
         }
     }
 
-    pub fn set_attacking(&mut self, attacking: bool) {
-        self.attacking = attacking;
+    pub fn set_attacking(&mut self, attack: Option<PlayerAttack>) {
+        self.attacking = attack;
         self.set_next_animations();
     }
 
@@ -83,13 +81,13 @@ impl PlayerAnimationController {
         self.legs.next = Some(main);
 
         let upper = match self.attacking {
-            true => PlayerAnimationLabel::SwordBasic1,
-            false => main,
+            Some(attack) => PlayerAnimationLabel::from(attack),
+            None => main,
         };
-        self.main_body.restart_animation = self.attacking;
+        self.main_body.restart_animation = self.attacking.is_some();
         self.main_body.next = Some(upper);
 
-        self.arms.restart_animation = self.attacking;
+        self.arms.restart_animation = self.attacking.is_some();
         self.arms.next = Some(upper);
     }
 
@@ -122,7 +120,7 @@ impl PlayerAnimationController {
 #[derive(Reflect, Debug, Clone)]
 struct AnimationController {
     mask: u32,
-    animations: [AnimationNodeIndex; 4],
+    animations: AnimationNodes,
     restart_animation: bool,
     current: PlayerAnimationLabel,
     weight_fade: Timer,
@@ -131,7 +129,7 @@ struct AnimationController {
 }
 
 impl AnimationController {
-    fn new(mask: u32, animations: [AnimationNodeIndex; 4]) -> Self {
+    fn new(mask: u32, animations: AnimationNodes) -> Self {
         Self {
             mask,
             animations,

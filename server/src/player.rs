@@ -1,10 +1,7 @@
 use std::sync::LazyLock;
 
 use bevy::time::Stopwatch;
-use dreamgame_core::player::{
-    PLAYER_BASIC_SWORD_ATTACK_DAMAGE, PLAYER_BASIC_SWORD_ATTACK_DURATION,
-    PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR, PLAYER_MOVEMENT_SEND_INTERVAL, player_collider,
-};
+use dreamgame_core::player::{PLAYER_MOVEMENT_SEND_INTERVAL, player_collider};
 
 use crate::prelude::*;
 
@@ -33,7 +30,7 @@ fn pull_back_action_stopwatch(
                 .id();
             client.attack.collider = Some(collider_entity);
         } else if client.attack.timer.just_finished() {
-            client.state.acting = false;
+            client.state.attack_state = None;
             client.broadcast_state = true;
             client.attack.reset(&mut commands);
         }
@@ -63,7 +60,7 @@ impl Default for Client {
             addr: SocketAddr::from(([0; 4], 0)),
             state: PlayerState {
                 translation: [0.; 3],
-                acting: false,
+                attack_state: None,
                 health: Health::new(500),
             },
             movement_stopwatch: Stopwatch::new(),
@@ -168,9 +165,9 @@ impl Client {
 
                     let max_offset_len = max_distance_sum - (prev_distance_sum - oldest_distance);
                     let mut max_offset_len = max_offset_len.min(0.6);
-                    if self.state.acting {
+                    if let Some(attack) = self.state.attack_state {
                         // 1.15 is a magic number.
-                        max_offset_len *= PLAYER_BASIC_SWORD_ATTACK_MOVEMENT_FACTOR * 1.15;
+                        max_offset_len *= attack.movement_factor() * 1.15;
                     }
                     offset = offset.clamp_length_max(max_offset_len);
 
@@ -198,7 +195,7 @@ impl Client {
                     // We don't just apply the action here to prevent floating point error creep.
                     self.state.set_translation(transform.translation);
                 }
-                PlayerAction::SwordAttack => {
+                PlayerAction::SwordAttack { kind: attack_kind } => {
                     if !self.attack.timer.is_finished() {
                         debug!(
                             "Client {} did {action:?}, but timer is still {}ms",
@@ -213,10 +210,8 @@ impl Client {
 
                     self.attack.reset(commands);
                     self.attack.timer.reset();
-                    self.attack
-                        .timer
-                        .set_duration(PLAYER_BASIC_SWORD_ATTACK_DURATION);
-                    self.state.acting = true;
+                    self.attack.timer.set_duration(attack_kind.duration());
+                    self.state.attack_state = Some(attack_kind);
                 }
             }
         }
@@ -317,10 +312,11 @@ impl PlayerAttackController {
             on(move |event: On<CollisionStart>, mut clients: Query<&mut Client>, mut healths: Query<&mut Health>| {
                 if let Ok(mut client) = clients.get_mut(player_entity)
                     && client.attack.hits.insert(event.collider2)
-                    && let Ok(mut health) = healths.get_mut(event.collider2) {
-                        health.deal_damage(PLAYER_BASIC_SWORD_ATTACK_DAMAGE);
+                    && let Ok(mut health) = healths.get_mut(event.collider2)
+                    && let Some(attack) = client.state.attack_state {
+                        health.deal_damage(attack.damage());
                         debug!(
-                            "Player {player_entity} hit {}, health: {}",
+                            "Player {player_entity} hit {} with {attack:?}, health: {}",
                             event.collider2,
                             health.current
                         );
