@@ -10,6 +10,9 @@ mod health_bar;
 pub mod movement;
 mod scripted;
 
+mod input;
+pub use input::InputBuffer;
+
 const STATE_TRANSITION_DURATION: Duration =
     Duration::from_micros(SERVER_TIMESTEP.as_micros() as u64 * 4);
 
@@ -22,6 +25,7 @@ pub(super) fn plugin(app: &mut App) {
         health_bar::plugin,
         character_asset::plugin,
         animation::plugin,
+        input::plugin,
     ));
 }
 

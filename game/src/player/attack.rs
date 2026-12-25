@@ -21,15 +21,15 @@ fn attack(
         ),
         With<InnerMainCharacter>,
     >,
-    input: Res<ButtonInput<KeyCode>>,
+    mut input: ResMut<InputBuffer>,
     time: Res<Time>,
 ) {
     let (player_entity, controller, attack) = &mut *inner_main_character;
     if let Some(attack) = attack {
         attack.timer.tick(time.delta());
 
-        if input.just_pressed(KeyCode::KeyQ)
-            && let Some(next) = attack.kind.combo(attack.timer.elapsed().as_millis() as _)
+        if let Some(next) = attack.kind.combo(attack.timer.elapsed().as_millis() as _)
+            && input.read_key(KeyCode::KeyQ)
         {
             attack.kind = next;
             let duration = attack.kind.duration();
@@ -44,7 +44,7 @@ fn attack(
             commands.entity(*player_entity).remove::<IsAttacking>();
             controller.set_attacking(None);
         }
-    } else if input.just_pressed(KeyCode::KeyQ) {
+    } else if input.read_key(KeyCode::KeyQ) {
         let kind = PlayerAttack::BasicSword1;
         commands.entity(*player_entity).insert(IsAttacking {
             timer: Timer::new(kind.duration(), TimerMode::Once),
