@@ -10,7 +10,7 @@ pub(super) fn plugin(app: &mut App) {
 #[derive(Component, Reflect, Clone)]
 #[reflect(Component)]
 #[relationship(relationship_target = CopyTransformTarget)]
-/// Only works on root entities (neither this nor the target entity may have a [`ChildOf`]
+/// Only works on root entities (the entity with this component may not have a [`ChildOf`]
 /// component).
 pub struct CopyTransform {
     properties: TransformProp,
@@ -85,12 +85,19 @@ impl CopyTransform {
 
 fn copy_transforms(
     query: Query<(&mut Transform, &CopyTransform), Without<ChildOf>>,
-    targets: Query<&Transform, (Without<CopyTransform>, Without<ChildOf>)>,
+    targets: Query<(&Transform, Option<&ChildOf>), Without<CopyTransform>>,
 ) {
     for (mut transform, copy) in query {
-        let Ok(target) = targets.get(copy.target) else {
-            continue;
-        };
+        // Deepest child first, going up the hierarchy.
+        let mut hierarchy = vec![];
+        build_hierarchy(copy.target, &targets, &mut hierarchy);
+
+        let mut target = Transform::default();
+        for transform in hierarchy.into_iter().rev() {
+            target.translation += target.rotation * transform.translation;
+            target.rotation *= transform.rotation;
+            target.scale *= transform.scale;
+        }
 
         if copy.properties.contains(TransformProp::TRANSLATION) {
             transform.translation = target.translation;
@@ -106,5 +113,21 @@ fn copy_transforms(
         if copy.properties.contains(TransformProp::SCALE) {
             transform.scale = target.scale;
         }
+    }
+}
+
+fn build_hierarchy(
+    target: Entity,
+    query: &Query<(&Transform, Option<&ChildOf>), Without<CopyTransform>>,
+    hierarchy: &mut Vec<Transform>,
+) {
+    let Ok((transform, maybe_childof)) = query.get(target) else {
+        warn!("Failed to find target entity {target} while building hierarchy for CopyTransform");
+        return;
+    };
+
+    hierarchy.push(*transform);
+    if let Some(parent) = maybe_childof {
+        build_hierarchy(parent.0, query, hierarchy);
     }
 }

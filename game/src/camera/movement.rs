@@ -76,6 +76,7 @@ pub(super) fn rotate(
     }
 }
 
+/// TODO! Use [utils::CopyTransform]
 pub(super) fn follow_player(
     main_character: Single<&Transform, With<MainCharacter>>,
     inner_character: Single<&Transform, With<InnerMainCharacter>>,

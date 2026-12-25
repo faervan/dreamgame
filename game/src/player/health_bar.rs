@@ -27,16 +27,24 @@ fn spawn_health_bars(
     query: Query<
         (Entity, &Health),
         (
-            Or<(With<Player>, With<ScriptedPlayer>)>,
+            Or<(With<MainCharacter>, With<ScriptedPlayer>)>,
             Without<HasHealthBar>,
         ),
     >,
+    inner: Option<Single<(Entity, &ChildOf), With<InnerMainCharacter>>>,
 ) {
     for (entity, health) in query {
         let mesh = meshes.add(Plane3d::new(Vec3::Z, Vec2::new(0.5, 0.04)));
         let material = materials.add(HealthBarMaterial {
             health_fraction: health.fraction(),
         });
+        let parent_entity = if let Some(inner) = &inner
+            && inner.1.0 == entity
+        {
+            inner.0
+        } else {
+            entity
+        };
         let bar_entity = commands
             .spawn_scene(bsn! {
                 #HealthBar
@@ -45,7 +53,7 @@ fn spawn_health_bars(
                 NotShadowCaster
                 NotShadowReceiver
                 utils::Billboarded
-                utils::CopyTransform::new(entity).with_offset(Vec3::new(0., 1.1, 0.))
+                utils::CopyTransform::new(parent_entity).with_offset(Vec3::new(0., 1.1, 0.))
             })
             .id();
         commands.entity(entity).insert(HasHealthBar {
