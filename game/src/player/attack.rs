@@ -27,14 +27,12 @@ fn attack(
 ) {
     let animation_controller = &mut *inner_main_character;
 
-    if let Some(attack) = controller.attack {
-        controller.timer.tick(time.delta());
-
-        match controller.tick(&mut commands, *main) {
+    if controller.attack.is_some() {
+        match controller.tick(time.delta(), &mut commands, *main) {
             // Collider was spawned
             Some(true) => {
                 let player_entity = *main;
-                commands.entity(controller.collider.unwrap()).observe(
+                commands.entity(controller.get_collider_entity().unwrap()).observe(
                 move |event: On<CollisionStart>,
                       mut controller: ResMut<AttackController>,
                       mut predicted_healths: Query<&mut PredictedHealth>| {
@@ -59,7 +57,7 @@ fn attack(
             }
 
             None => {
-                if let Some(next) = attack.combo(controller.timer.elapsed().as_millis() as _)
+                if let Some(next) = controller.next_attack()
                     && input.read_key(KeyCode::KeyQ)
                 {
                     controller.attack = Some(next);

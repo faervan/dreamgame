@@ -99,44 +99,89 @@ impl PlayerAttack {
             _ => None,
         }
     }
+
+    pub fn is_combo_of(&self, other: Self) -> bool {
+        match (self, other) {
+            (PlayerAttack::BasicSword3, PlayerAttack::BasicSword1 | PlayerAttack::BasicSword2) => {
+                true
+            }
+            (PlayerAttack::BasicSword2, PlayerAttack::BasicSword1) => true,
+            (a, b) if *a == b => true,
+            _ => false,
+        }
+    }
 }
 
 #[derive(Reflect, Debug, Default, Clone)]
 pub struct PlayerAttackController {
-    pub timer: Timer,
-    pub collider: Option<Entity>,
+    current: Option<CurrentAttack>,
     pub hits: HashSet<Entity>,
+}
+
+#[derive(Reflect, Debug, Clone)]
+struct CurrentAttack {
+    collider: Option<Entity>,
+    attack: PlayerAttack,
+    timer: Timer,
 }
 
 impl PlayerAttackController {
     pub fn start_attack(&mut self, commands: &mut Commands, attack: PlayerAttack) {
         self.reset(commands);
-        self.timer.reset();
-        self.timer.set_duration(attack.duration());
+        self.current = Some(CurrentAttack {
+            collider: None,
+            attack,
+            timer: Timer::new(attack.duration(), TimerMode::Once),
+        });
     }
 
     /// Returns `Some(bool)` if an attack just finished or a collider was spawned.
     /// `true` means a collider was spawned, `false` means it finished.
-    pub fn tick(&mut self, commands: &mut Commands, player_entity: Entity) -> Option<bool> {
-        if !self.timer.is_finished() && self.timer.elapsed_secs() > 0.25 && self.collider.is_none()
+    pub fn tick(
+        &mut self,
+        delta: Duration,
+        commands: &mut Commands,
+        player_entity: Entity,
+    ) -> Option<bool> {
+        if let Some(CurrentAttack {
+            collider,
+            attack: _,
+            timer,
+        }) = &mut self.current
         {
-            let collider_entity = commands
-                .spawn_scene(PlayerAttackController::collider(player_entity))
-                .id();
-            self.collider = Some(collider_entity);
-            return Some(true);
-        } else if self.timer.just_finished() {
-            self.reset(commands);
-            return Some(false);
+            timer.tick(delta);
+            if !timer.is_finished() && timer.elapsed_secs() > 0.25 && collider.is_none() {
+                let collider_entity = commands
+                    .spawn_scene(PlayerAttackController::collider(player_entity))
+                    .id();
+                *collider = Some(collider_entity);
+                return Some(true);
+            } else if timer.is_finished() {
+                self.reset(commands);
+                return Some(false);
+            }
         }
 
         None
     }
 
+    pub fn next_attack(&self) -> Option<PlayerAttack> {
+        match &self.current {
+            Some(CurrentAttack { attack, timer, .. }) => {
+                attack.combo(timer.elapsed().as_millis() as _)
+            }
+            None => Some(PlayerAttack::BasicSword1),
+        }
+    }
+
     fn reset(&mut self, commands: &mut Commands) {
         self.hits.clear();
-        if let Some(entity) = self.collider.take() {
-            commands.entity(entity).despawn();
+        if let Some(CurrentAttack {
+            collider: Some(collider),
+            ..
+        }) = self.current.take()
+        {
+            commands.entity(collider).despawn();
         }
     }
 
@@ -150,5 +195,9 @@ impl PlayerAttackController {
             Transform::from_xyz(0., 0., 0.75)
             ChildOf(player_entity)
         }
+    }
+
+    pub fn get_collider_entity(&self) -> Option<Entity> {
+        self.current.as_ref().and_then(|c| c.collider)
     }
 }

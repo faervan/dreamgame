@@ -22,26 +22,27 @@ fn pull_back_action_stopwatch(
         let new = elapsed - time.delta().min(elapsed);
         client.movement_stopwatch.set_elapsed(new);
 
-        client.attack.timer.tick(time.delta());
-        if let Some(collider_spawned) = client.attack.tick(&mut commands, entity) {
+        if let Some(collider_spawned) = client.attack.tick(time.delta(), &mut commands, entity) {
             if collider_spawned {
-                commands.entity(client.attack.collider.unwrap()).observe(
-                    move |event: On<CollisionStart>,
-                          mut clients: Query<&mut Client>,
-                          mut healths: Query<&mut Health>| {
-                        if let Ok(mut client) = clients.get_mut(entity)
-                            && client.attack.hits.insert(event.collider2)
-                            && let Ok(mut health) = healths.get_mut(event.collider2)
-                            && let Some(attack) = client.state.attack_state
-                        {
-                            health.deal_damage(attack.damage());
-                            debug!(
-                                "Player {entity} hit {} with {attack:?}, health: {}",
-                                event.collider2, health.current
-                            );
-                        }
-                    },
-                );
+                commands
+                    .entity(client.attack.get_collider_entity().unwrap())
+                    .observe(
+                        move |event: On<CollisionStart>,
+                              mut clients: Query<&mut Client>,
+                              mut healths: Query<&mut Health>| {
+                            if let Ok(mut client) = clients.get_mut(entity)
+                                && client.attack.hits.insert(event.collider2)
+                                && let Ok(mut health) = healths.get_mut(event.collider2)
+                                && let Some(attack) = client.state.attack_state
+                            {
+                                health.deal_damage(attack.damage());
+                                debug!(
+                                    "Player {entity} hit {} with {attack:?}, health: {}",
+                                    event.collider2, health.current
+                                );
+                            }
+                        },
+                    );
             } else {
                 client.state.attack_state = None;
                 client.broadcast_state = true;
@@ -209,11 +210,16 @@ impl Client {
                     self.state.set_translation(transform.translation);
                 }
                 PlayerAction::SwordAttack { kind: attack_kind } => {
-                    if !self.attack.timer.is_finished() {
+                    if self
+                        .attack
+                        .next_attack()
+                        .is_none_or(|a| !attack_kind.is_combo_of(a))
+                    {
                         debug!(
-                            "Client {} did {action:?}, but timer is still {}ms",
+                            "Client {} did {action:?}, but next attack should be {:?}. {:?}",
                             self.id,
-                            self.attack.timer.remaining().as_millis()
+                            self.attack.next_attack(),
+                            self.attack
                         );
                         self.unprocessed_actions
                             .insert(self.last_processed_action, action);
