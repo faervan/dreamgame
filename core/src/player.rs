@@ -12,7 +12,7 @@ pub fn player_collider() -> Collider {
     RigidBody::Dynamic,
     Collider = player_collider(),
     CollisionLayers::new(
-        GameLayer::CREATURE,
+        GameLayer::PLAYER,
         GameLayer::DEFAULT | GameLayer::ENVIRONMENT | GameLayer::DAMAGE_SOURCE,
     ),
     GravityScale(10.),
@@ -97,6 +97,58 @@ impl PlayerAttack {
             PlayerAttack::BasicSword1 if elapsed_ms > 500 => Some(PlayerAttack::BasicSword2),
             PlayerAttack::BasicSword2 if elapsed_ms > 500 => Some(PlayerAttack::BasicSword3),
             _ => None,
+        }
+    }
+}
+
+#[derive(Reflect, Debug, Default, Clone)]
+pub struct PlayerAttackController {
+    pub timer: Timer,
+    pub collider: Option<Entity>,
+    pub hits: HashSet<Entity>,
+}
+
+impl PlayerAttackController {
+    pub fn start_attack(&mut self, commands: &mut Commands, attack: PlayerAttack) {
+        self.reset(commands);
+        self.timer.reset();
+        self.timer.set_duration(attack.duration());
+    }
+
+    /// Returns `Some(bool)` if an attack just finished or a collider was spawned.
+    /// `true` means a collider was spawned, `false` means it finished.
+    pub fn tick(&mut self, commands: &mut Commands, player_entity: Entity) -> Option<bool> {
+        if !self.timer.is_finished() && self.timer.elapsed_secs() > 0.25 && self.collider.is_none()
+        {
+            let collider_entity = commands
+                .spawn_scene(PlayerAttackController::collider(player_entity))
+                .id();
+            self.collider = Some(collider_entity);
+            return Some(true);
+        } else if self.timer.just_finished() {
+            self.reset(commands);
+            return Some(false);
+        }
+
+        None
+    }
+
+    fn reset(&mut self, commands: &mut Commands) {
+        self.hits.clear();
+        if let Some(entity) = self.collider.take() {
+            commands.entity(entity).despawn();
+        }
+    }
+
+    fn collider(player_entity: Entity) -> impl Scene {
+        bsn! {
+            #PlayerAttackCollider
+            Collider::cuboid(1.5, 1.5, 1.5)
+            CollisionLayers::new(GameLayer::WEAPON_MELEE, GameLayer::CREATURE)
+            CollisionEventsEnabled
+            Sensor
+            Transform::from_xyz(0., 0., 0.75)
+            ChildOf(player_entity)
         }
     }
 }

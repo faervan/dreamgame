@@ -1,4 +1,4 @@
-use crate::prelude::*;
+use crate::{player::health_bar::PredictedHealth, prelude::*};
 
 #[derive(Resource, Reflect)]
 #[reflect(Resource)]
@@ -54,6 +54,7 @@ impl ConnectionInfo {
         state: PlayerState,
         transform: &mut Mut<Transform>,
         health: &mut Mut<Health>,
+        predicted_health: &mut Mut<PredictedHealth>,
         inner_main_character: &mut InnerMainCharacter,
     ) {
         self.last_processed_action = id;
@@ -66,7 +67,13 @@ impl ConnectionInfo {
             self.predicted_state.apply(action);
         }
 
-        self.apply_state(state, transform, health, inner_main_character);
+        self.apply_state(
+            state,
+            transform,
+            health,
+            predicted_health,
+            inner_main_character,
+        );
     }
 
     pub fn apply_state(
@@ -74,6 +81,7 @@ impl ConnectionInfo {
         state: PlayerState,
         transform: &mut Mut<Transform>,
         health: &mut Mut<Health>,
+        predicted_health: &mut Mut<PredictedHealth>,
         inner_main_character: &mut InnerMainCharacter,
     ) {
         let authoritative = Vec3::from_array(self.authoritative_state.translation);
@@ -98,6 +106,7 @@ impl ConnectionInfo {
         self.predicted_state = self.authoritative_state;
         if **health != state.health {
             **health = state.health;
+            predicted_health.health = state.health;
         }
     }
 }

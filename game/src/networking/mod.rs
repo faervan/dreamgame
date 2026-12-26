@@ -1,5 +1,6 @@
 use crate::{
     environment::{rasterized_grid_obj_scene, rock_obj_scene},
+    player::health_bar::PredictedHealth,
     prelude::*,
 };
 
@@ -7,7 +8,7 @@ mod action_queue;
 mod con_info;
 
 pub use con_info::ConnectionInfo;
-use dreamgame_core::environment::EnvironmentObj;
+use dreamgame_core::{environment::EnvironmentObj, player::player_collider};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
@@ -130,7 +131,9 @@ fn tick_udp(
     mut commands: Commands,
     mut connected_clients: ResMut<ConnectedClients>,
     mut con_info: Option<ResMut<ConnectionInfo>>,
-    mut main_character: Option<Single<(&mut Transform, &mut Health), With<MainCharacter>>>,
+    mut main_character: Option<
+        Single<(&mut Transform, &mut Health, &mut PredictedHealth), With<MainCharacter>>,
+    >,
     mut inner_characters: Option<Single<&mut InnerMainCharacter>>,
     mut players: Query<&mut ScriptedPlayer>,
 ) {
@@ -162,7 +165,7 @@ fn tick_udp(
                     && let Some(ref mut main) = main_character
                     && let Some(inner_main_character) = &mut inner_characters
                 {
-                    let (transform, health) = &mut **main;
+                    let (transform, health, predicted_health) = &mut **main;
                     if wrapping_gt(
                         last_processed_action,
                         con.last_processed_action,
@@ -173,10 +176,17 @@ fn tick_udp(
                             state,
                             transform,
                             health,
+                            predicted_health,
                             inner_main_character,
                         );
                     } else if !outdated_server_tick {
-                        con.apply_state(state, transform, health, inner_main_character);
+                        con.apply_state(
+                            state,
+                            transform,
+                            health,
+                            predicted_health,
+                            inner_main_character,
+                        );
                     }
                 }
             }
@@ -285,14 +295,17 @@ fn spawn_player(
     let health = state.health;
     let entity = commands
         .spawn_scene(bsn! {
+            Name::new(format!("Player {id}"))
             @ScriptedPlayer {
                 id,
                 last_state: state,
                 last_known_server_tick_id: server_tick_id
             }
             health
-            Name::new(format!("Player {id}"))
             Transform::from_translation(translation)
+            player_collider()
+            CollisionLayers::new(GameLayer::PLAYER, GameLayer::DAMAGE_SOURCE)
+            Sensor
         })
         .id();
     debug!("Spawning player {id} as {entity}");

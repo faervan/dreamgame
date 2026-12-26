@@ -2,7 +2,7 @@ use std::ops::Sub;
 
 use dreamgame_core::player::PLAYER_MOVEMENT_SPEED;
 
-use crate::prelude::*;
+use crate::{player::attack::AttackController, prelude::*};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(
@@ -16,14 +16,11 @@ pub(super) fn plugin(app: &mut App) {
 pub(super) fn movement(
     input: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
+    attack_controller: Res<AttackController>,
     mut con: ResMut<ConnectionInfo>,
     mut main_character: Single<(&mut LinearVelocity, &mut Transform, &mut MainCharacter)>,
     mut inner_main_character: Single<
-        (
-            &mut Transform,
-            &mut PlayerAnimationController,
-            Option<&super::attack::IsAttacking>,
-        ),
+        (&mut Transform, &mut PlayerAnimationController),
         (With<InnerMainCharacter>, Without<MainCharacter>),
     >,
     camera: Single<
@@ -36,7 +33,7 @@ pub(super) fn movement(
     >,
 ) {
     let (velocity, transform, main_character) = &mut *main_character;
-    let (inner_transform, animation_controller, attack) = &mut *inner_main_character;
+    let (inner_transform, animation_controller) = &mut *inner_main_character;
 
     let offset = transform
         .translation
@@ -91,8 +88,8 @@ pub(super) fn movement(
 
     direction = (camera.rotation * direction).with_y(0.).normalize() * PLAYER_MOVEMENT_SPEED;
 
-    if let Some(attack) = attack {
-        direction *= attack.kind.movement_factor();
+    if let Some(attack) = attack_controller.attack {
+        direction *= attack.movement_factor();
     }
 
     velocity.x = direction.x;

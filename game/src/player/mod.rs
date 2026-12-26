@@ -6,7 +6,7 @@ pub mod animation;
 mod attack;
 mod character_asset;
 pub mod cursor_target;
-mod health_bar;
+pub mod health_bar;
 pub mod movement;
 mod scripted;
 

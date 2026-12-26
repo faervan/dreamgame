@@ -1,7 +1,9 @@
 use std::sync::LazyLock;
 
 use bevy::time::Stopwatch;
-use dreamgame_core::player::{PLAYER_MOVEMENT_SEND_INTERVAL, player_collider};
+use dreamgame_core::player::{
+    PLAYER_MOVEMENT_SEND_INTERVAL, PlayerAttackController, player_collider,
+};
 
 use crate::prelude::*;
 
@@ -21,18 +23,29 @@ fn pull_back_action_stopwatch(
         client.movement_stopwatch.set_elapsed(new);
 
         client.attack.timer.tick(time.delta());
-        if !client.attack.timer.is_finished()
-            && client.attack.timer.elapsed_secs() > 0.25
-            && client.attack.collider.is_none()
-        {
-            let collider_entity = commands
-                .spawn_scene(PlayerAttackController::collider(entity))
-                .id();
-            client.attack.collider = Some(collider_entity);
-        } else if client.attack.timer.just_finished() {
-            client.state.attack_state = None;
-            client.broadcast_state = true;
-            client.attack.reset(&mut commands);
+        if let Some(collider_spawned) = client.attack.tick(&mut commands, entity) {
+            if collider_spawned {
+                commands.entity(client.attack.collider.unwrap()).observe(
+                    move |event: On<CollisionStart>,
+                          mut clients: Query<&mut Client>,
+                          mut healths: Query<&mut Health>| {
+                        if let Ok(mut client) = clients.get_mut(entity)
+                            && client.attack.hits.insert(event.collider2)
+                            && let Ok(mut health) = healths.get_mut(event.collider2)
+                            && let Some(attack) = client.state.attack_state
+                        {
+                            health.deal_damage(attack.damage());
+                            debug!(
+                                "Player {entity} hit {} with {attack:?}, health: {}",
+                                event.collider2, health.current
+                            );
+                        }
+                    },
+                );
+            } else {
+                client.state.attack_state = None;
+                client.broadcast_state = true;
+            }
         }
     }
 }
@@ -208,9 +221,7 @@ impl Client {
                         return;
                     }
 
-                    self.attack.reset(commands);
-                    self.attack.timer.reset();
-                    self.attack.timer.set_duration(attack_kind.duration());
+                    self.attack.start_attack(commands, attack_kind);
                     self.state.attack_state = Some(attack_kind);
                 }
             }
@@ -283,46 +294,6 @@ fn check_movement_path(translation: Vec3, offset: &mut Vec3, spatial_query: &Spa
     ) {
         debug!("hit: {hit:?}");
         *offset = offset.clamp_length_max(hit.distance);
-    }
-}
-
-#[derive(Debug, Default, Clone)]
-struct PlayerAttackController {
-    timer: Timer,
-    collider: Option<Entity>,
-    hits: HashSet<Entity>,
-}
-
-impl PlayerAttackController {
-    fn reset(&mut self, commands: &mut Commands) {
-        self.hits.clear();
-        if let Some(entity) = self.collider.take() {
-            commands.entity(entity).despawn();
-        }
-    }
-
-    fn collider(player_entity: Entity) -> impl Scene {
-        bsn! {
-            #PlayerAttackCollider
-            Collider::cuboid(1.5, 1.5, 1.5)
-            CollisionEventsEnabled
-            Sensor
-            Transform::from_xyz(0., 0., 0.75)
-            ChildOf(player_entity)
-            on(move |event: On<CollisionStart>, mut clients: Query<&mut Client>, mut healths: Query<&mut Health>| {
-                if let Ok(mut client) = clients.get_mut(player_entity)
-                    && client.attack.hits.insert(event.collider2)
-                    && let Ok(mut health) = healths.get_mut(event.collider2)
-                    && let Some(attack) = client.state.attack_state {
-                        health.deal_damage(attack.damage());
-                        debug!(
-                            "Player {player_entity} hit {} with {attack:?}, health: {}",
-                            event.collider2,
-                            health.current
-                        );
-                }
-            })
-        }
     }
 }
 
