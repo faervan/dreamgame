@@ -268,7 +268,7 @@ fn tick_udp(
                 debug!("Player {id} send disconnect");
                 if let Some(entity) = connected_clients.remove(&id) {
                     debug!("Despawning player {id}, {entity}");
-                    commands.entity(entity).despawn();
+                    commands.entity(entity).insert(utils::DespawnDissolve);
                 }
             }
         }

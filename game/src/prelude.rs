@@ -1,5 +1,6 @@
 pub use bevy::input::common_conditions::{input_just_pressed, input_toggle_active};
 pub use bevy::light::{NotShadowCaster, NotShadowReceiver};
+pub use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 pub use bevy::picking::hover::Hovered;
 pub use bevy::render::render_resource::AsBindGroup;
 pub use bevy::ui::Pressed;
