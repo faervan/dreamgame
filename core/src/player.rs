@@ -26,6 +26,7 @@ pub const PLAYER_MOVEMENT_ANIMATION_SPEED: f32 = PLAYER_MOVEMENT_SPEED * 0.1;
 
 #[derive(ByteRepr, Reflect, Default, Debug, PartialEq, Clone, Copy)]
 pub struct PlayerState {
+    pub dead: bool,
     pub translation: [f32; 3],
     pub attack_state: Option<PlayerAttack>,
     pub health: Health,

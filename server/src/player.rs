@@ -73,6 +73,7 @@ impl Default for Client {
             id: ClientId(0),
             addr: SocketAddr::from(([0; 4], 0)),
             state: PlayerState {
+                dead: false,
                 translation: [0.; 3],
                 attack_state: None,
                 health: Health::new(500),
@@ -153,6 +154,11 @@ impl Client {
             // Maybe skip broadcast for invalid actions
             self.broadcast_state = true;
             self.send_state_to_client = true;
+
+            if self.state.dead {
+                continue;
+            }
+
             match action {
                 PlayerAction::Movement { offset } => {
                     self.movement_stopwatch.tick(PLAYER_MOVEMENT_SEND_INTERVAL);
@@ -306,6 +312,9 @@ fn check_movement_path(translation: Vec3, offset: &mut Vec3, spatial_query: &Spa
 fn sync_health(query: Query<(&mut Client, &Health)>) {
     for (mut client, health) in query {
         if *health != client.state.health {
+            if health.current == 0 {
+                client.state.dead = true;
+            }
             client.state.health = *health;
             client.broadcast_state = true;
             client.send_state_to_client = true;

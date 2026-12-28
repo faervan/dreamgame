@@ -7,7 +7,7 @@ mod copy_transform;
 pub use copy_transform::CopyTransform;
 
 mod despawn_dissolve;
-pub use despawn_dissolve::DespawnDissolve;
+pub use despawn_dissolve::{DespawnDissolve, DissolveFinished};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins((

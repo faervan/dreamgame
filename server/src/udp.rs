@@ -131,6 +131,7 @@ fn read_udp(
             if com.just_connected() {
                 let id = com.data.0;
                 let state = PlayerState {
+                    dead: false,
                     translation: Vec3::Y.to_array(),
                     attack_state: None,
                     health: Health::new(500),

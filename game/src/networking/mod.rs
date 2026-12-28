@@ -208,10 +208,13 @@ fn tick_udp(
                 udp.server_tick_id = server_tick_id;
 
                 let PlayerState {
+                    dead,
                     translation,
                     attack_state: _,
                     health,
                 } = state;
+                // TODO! Respect the dead state
+                assert!(!dead);
                 let translation = Vec3::from_array(translation);
                 let entity = commands
                     .spawn_scene(bsn! {
@@ -268,7 +271,14 @@ fn tick_udp(
                 debug!("Player {id} send disconnect");
                 if let Some(entity) = connected_clients.remove(&id) {
                     debug!("Despawning player {id}, {entity}");
-                    commands.entity(entity).insert(utils::DespawnDissolve);
+                    commands
+                        .entity(entity)
+                        .insert(utils::DespawnDissolve::default())
+                        .observe(
+                            |event: On<utils::DissolveFinished>, mut commands: Commands| {
+                                commands.entity(event.entity).despawn();
+                            },
+                        );
                 }
             }
         }

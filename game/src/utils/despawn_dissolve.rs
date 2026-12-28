@@ -1,6 +1,6 @@
 use bevy::world_serialization::WorldInstanceReady;
 
-use crate::prelude::*;
+use crate::{player::health_bar::PredictedHealth, prelude::*};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<
@@ -16,7 +16,25 @@ pub(super) fn plugin(app: &mut App) {
 
 #[derive(Component, Reflect, Debug, Default, Clone)]
 #[reflect(Component)]
-pub struct DespawnDissolve;
+#[component(on_add)]
+/// When the dissolve is completed, a [`DissolveFinished`] event will be triggered on this entity.
+pub struct DespawnDissolve {
+    finished: bool,
+}
+
+impl DespawnDissolve {
+    fn on_add(mut world: DeferredWorld, ctx: HookContext) {
+        world
+            .commands()
+            .entity(ctx.entity)
+            .despawn_related::<PredictedHealth>();
+    }
+}
+
+#[derive(EntityEvent, Debug)]
+pub struct DissolveFinished {
+    pub entity: Entity,
+}
 
 fn use_material_dissolve_ext(
     mut commands: Commands,
@@ -41,7 +59,7 @@ fn use_material_dissolve_ext(
                         translation: transform.translation,
                         process: 0.,
                         timer: Timer::new(Duration::from_millis(1000), TimerMode::Once),
-                        despawn_entity: root_entity,
+                        root_entity,
                     },
                 });
                 commands
@@ -66,7 +84,7 @@ struct DissolveMaterialExt {
     #[uniform(101)]
     process: f32,
 
-    despawn_entity: Entity,
+    root_entity: Entity,
     timer: Timer,
 }
 
@@ -92,6 +110,7 @@ fn update_dissolve_materials(
         &GlobalTransform,
         &MeshMaterial3d<ExtendedMaterial<StandardMaterial, DissolveMaterialExt>>,
     )>,
+    mut roots: Query<&mut DespawnDissolve>,
     mut materials: ResMut<Assets<ExtendedMaterial<StandardMaterial, DissolveMaterialExt>>>,
     mut commands: Commands,
 ) {
@@ -104,8 +123,16 @@ fn update_dissolve_materials(
         material.extension.translation = transform.translation();
 
         if material.extension.timer.is_finished() {
-            let entity = material.extension.despawn_entity;
-            commands.entity(entity).try_despawn();
+            let entity = material.extension.root_entity;
+            if let Ok(mut dissolve) = roots.get_mut(entity)
+                && !dissolve.finished
+            {
+                dissolve.finished = true;
+                commands
+                    .entity(entity)
+                    .remove::<DespawnDissolve>()
+                    .trigger(|_| DissolveFinished { entity });
+            }
         }
     }
 }
@@ -116,7 +143,11 @@ fn load_pipeline(mut commands: Commands) {
         WorldAssetRoot("models/Player.glb#Scene0")
         Transform::from_xyz(0., 1., 0.)
         on(|event: On<WorldInstanceReady>, mut commands: Commands| {
-            commands.entity(event.entity).insert(DespawnDissolve);
+            commands.entity(event.entity).insert(DespawnDissolve::default());
+        })
+        on(|event: On<DissolveFinished>, mut commands: Commands| {
+            debug!("Dissolve finished for {}", event.entity);
+            commands.entity(event.entity).despawn();
         })
     });
 }

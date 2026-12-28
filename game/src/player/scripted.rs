@@ -9,14 +9,16 @@ pub(super) fn plugin(app: &mut App) {
 
 fn apply_scripted_state(
     time: Res<Time>,
+    mut commands: Commands,
     players: Query<(
+        Entity,
         &mut ScriptedPlayer,
         &mut Health,
         &mut PlayerAnimationController,
         &mut Transform,
     )>,
 ) {
-    for (mut player, mut health, mut animation_controller, mut transform) in players {
+    for (entity, mut player, mut health, mut animation_controller, mut transform) in players {
         let next_state = if let Some(next) = player.next_state {
             next
         } else {
@@ -61,6 +63,25 @@ fn apply_scripted_state(
 
         if player.transition_timer.just_finished() {
             player.transition_timer.reset();
+
+            if player.last_state.dead != next_state.dead {
+                match next_state.dead {
+                    true => {
+                        commands
+                            .entity(entity)
+                            .insert(utils::DespawnDissolve::default())
+                            .observe(
+                                |event: On<utils::DissolveFinished>, mut commands: Commands| {
+                                    commands
+                                        .entity(event.entity)
+                                        .retain::<(Name, ScriptedPlayer)>();
+                                },
+                            );
+                    }
+                    false => todo!(),
+                }
+            }
+
             player.last_state = next_state;
             match player.state_cache.pop_front() {
                 Some((next, tick_count)) => {
